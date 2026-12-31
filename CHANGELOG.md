@@ -2,6 +2,12 @@
 
 All notable changes to `purescan-engine` are documented in this file.
 
+## [1.0.1] - 2026-12-31
+
+- [Run the workbench in your browser](https://fadalexander09-lang.github.io/purescan-engine/) with three sample audits, manual ingredient checks and optional Arabic RTL.
+- Bundle four rulepacks through a browser-safe core entry point. Keep live barcode requests on the Next.js server.
+- Publish the static demo through GitHub Actions and show the real workbench in the README.
+
 ## [1.0.0] - 2026-12-31
 
 ### Hardened

@@ -1,3 +1,4 @@
+import { basePath } from '../lib/base';
 import './globals.css';
 import type { Metadata } from 'next';
 import { IBM_Plex_Mono, IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   title: 'PureScan — Ingredient audit workbench',
   description:
     'Compare label and database ingredients, review safety deductions and inspect nutrition facts.',
-  manifest: '/manifest.webmanifest',
+  manifest: basePath + '/manifest.webmanifest',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

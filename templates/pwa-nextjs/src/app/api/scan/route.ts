@@ -1,11 +1,11 @@
-import { auditSample } from './samples';
+import { auditSample } from '../../../lib/samples';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NextResponse } from 'next/server';
 import { loadRulepacksFromDir } from '@purescan/core';
 import { PureScanConnectorHub } from '@purescan/connectors';
 import { PureScanInputRouter } from '@purescan/inputs';
-import { InvalidScan, parseScan } from './request';
+import { InvalidScan, parseScan } from '../../../lib/request';
 
 export const runtime = 'nodejs';
 

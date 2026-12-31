@@ -7,11 +7,15 @@ import { Barcode, Camera, Check, CodeXml, Globe, ScanLine } from 'lucide-react';
 import type { StrictnessTier, UnifiedScanResult } from '@purescan/core';
 import { getDirection, type SupportedLocale } from '@purescan/i18n';
 import { isScanResult } from '../../../shared/scan';
-import type { DemoRequest } from '../app/api/scan/samples';
+import type { DemoRequest } from '../lib/samples';
+import { staticDemo, basePath } from '../lib/base';
 import Ledger from './Ledger';
 
 const CameraScannerLazy = dynamic(() => import('./CameraScannerLazy'), { ssr: false });
-type Selection = Pick<DemoRequest, 'mode' | 'sample'> | { mode: 'barcode'; barcode: string };
+type Selection =
+  | Pick<DemoRequest, 'mode' | 'sample'>
+  | { mode: 'text-search'; ingredientsText: string }
+  | { mode: 'barcode'; barcode: string };
 const first: Selection = { mode: 'demo', sample: 'wafer' };
 const samples = {
   wafer: { en: 'Catch silent E171 reformulation', ar: 'اكتشف إضافة E171 غير المعلنة' },
@@ -25,6 +29,7 @@ export default function PureScanApp() {
   const [tier, setTier] = useState<StrictnessTier>('moderate');
   const [selection, setSelection] = useState<Selection>(first);
   const [result, setResult] = useState<UnifiedScanResult | null>(null);
+  const [label, setLabel] = useState('');
   const [barcode, setBarcode] = useState('');
   const [camera, setCamera] = useState(false);
   const [pending, setPending] = useState(true);
@@ -49,14 +54,21 @@ export default function PureScanApp() {
     setCamera(false);
     setPending(true);
     try {
-      const response = await fetch('/api/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({ ...next, strictnessTier }),
-      });
-      if (!response.ok) throw response.status;
-      const data: unknown = await response.json();
+      const body = JSON.stringify({ ...next, strictnessTier });
+      let data: unknown;
+      if (process.env.NEXT_PUBLIC_STATIC_DEMO === 'true') {
+        const { localScan } = await import('../lib/static');
+        data = await localScan(body);
+      } else {
+        const response = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body,
+        });
+        if (!response.ok) throw response.status;
+        data = await response.json();
+      }
       if (!isScanResult(data)) throw new Error('Unexpected result');
       if (sequence.current === id) setResult(data);
     } catch (reason) {
@@ -90,7 +102,7 @@ export default function PureScanApp() {
       <header>
         <div className="wrap row">
           <div className="brand" dir="ltr">
-            <Image src="/icon.svg" unoptimized width={34} height={34} alt="" />
+            <Image src={basePath + '/icon.svg'} unoptimized width={34} height={34} alt="" />
             PureScan
           </div>
           <nav>
@@ -123,7 +135,7 @@ export default function PureScanApp() {
                   aria-pressed={selection.mode === 'demo' && selection.sample === sample}
                   onClick={() => run({ mode: 'demo', sample }, tier)}
                 >
-                  <Image src={'/' + sample + '.svg'} alt="" width={65} height={58} />
+                  <Image src={basePath + '/' + sample + '.svg'} alt="" width={65} height={58} />
                   <span>{samples[sample][locale]}</span>
                   <i>
                     <Check size={13} strokeWidth={3} />
@@ -131,52 +143,85 @@ export default function PureScanApp() {
                 </button>
               ))}
             </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                scan(barcode);
-              }}
-            >
-              <label htmlFor="barcode">{t('Scan your own product', 'افحص منتجك')}</label>
-              <div className="field">
-                <Barcode />
-                <input
-                  id="barcode"
-                  name="barcode"
-                  ref={field}
-                  aria-label={t('Product barcode', 'باركود المنتج')}
-                  placeholder={t('Enter barcode…', 'أدخل الباركود…')}
-                  autoComplete="off"
-                  spellCheck={false}
-                  inputMode="numeric"
-                  required
-                  maxLength={14}
-                  pattern="[0-9]{8}|[0-9]{12,14}"
-                  value={barcode}
-                  onChange={(e) => setBarcode(e.target.value)}
-                />
-              </div>
-              <button className="submit" disabled={pending && !demo}>
-                <ScanLine />
-                {pending && !demo ? t('Auditing…', 'جارٍ الفحص…') : t('Run audit', 'ابدأ الفحص')}
-              </button>
-              <button
-                type="button"
-                aria-label={
-                  camera
-                    ? t('Close scanner', 'أغلق الماسح')
-                    : t('Open camera scanner', 'افتح ماسح الكاميرا')
-                }
-                className="camera"
-                aria-expanded={camera}
-                onClick={() => setCamera(!camera)}
+            {staticDemo ? (
+              <form
+                className="manual"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run({ mode: 'text-search', ingredientsText: label }, tier);
+                }}
               >
-                <Camera />
-                {camera
-                  ? t('Close scanner', 'أغلق الماسح')
-                  : t('Open camera scanner', 'افتح ماسح الكاميرا')}
-              </button>
-            </form>
+                <label htmlFor="ingredients">{t('Audit a food label', 'افحص ملصقًا غذائيًا')}</label>
+                <textarea
+                  id="ingredients"
+                  dir="auto"
+                  name="ingredients"
+                  required
+                  maxLength={16000}
+                  rows={2}
+                  placeholder={t('Sugar, flour, E171…', 'سكر، دقيق، E171…')}
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                />
+                <button className="submit" disabled={pending && !demo}>
+                  <ScanLine />
+                  {t('Run audit', 'ابدأ الفحص')}
+                </button>
+                <p>
+                  {t(
+                    'Live barcode lookups require the Node or Vercel API route.',
+                    'يتطلب البحث المباشر بالباركود واجهة برمجة التطبيقات على Node أو Vercel.',
+                  )}
+                </p>
+              </form>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  scan(barcode);
+                }}
+              >
+                <label htmlFor="barcode">{t('Scan your own product', 'افحص منتجك')}</label>
+                <div className="field">
+                  <Barcode />
+                  <input
+                    id="barcode"
+                    name="barcode"
+                    ref={field}
+                    aria-label={t('Product barcode', 'باركود المنتج')}
+                    placeholder={t('Enter barcode…', 'أدخل الباركود…')}
+                    autoComplete="off"
+                    spellCheck={false}
+                    inputMode="numeric"
+                    required
+                    maxLength={14}
+                    pattern="[0-9]{8}|[0-9]{12,14}"
+                    value={barcode}
+                    onChange={(e) => setBarcode(e.target.value)}
+                  />
+                </div>
+                <button className="submit" disabled={pending && !demo}>
+                  <ScanLine />
+                  {pending && !demo ? t('Auditing…', 'جارٍ الفحص…') : t('Run audit', 'ابدأ الفحص')}
+                </button>
+                <button
+                  type="button"
+                  aria-label={
+                    camera
+                      ? t('Close scanner', 'أغلق الماسح')
+                      : t('Open camera scanner', 'افتح ماسح الكاميرا')
+                  }
+                  className="camera"
+                  aria-expanded={camera}
+                  onClick={() => setCamera(!camera)}
+                >
+                  <Camera />
+                  {camera
+                    ? t('Close scanner', 'أغلق الماسح')
+                    : t('Open camera scanner', 'افتح ماسح الكاميرا')}
+                </button>
+              </form>
+            )}
             {camera && <CameraScannerLazy locale={locale} onDetected={scan} />}
           </section>
           <section
@@ -188,7 +233,12 @@ export default function PureScanApp() {
             {error ? (
               <div className="message">
                 {error === 422
-                  ? t('Check the barcode digits and try again.', 'تحقق من أرقام الباركود وأعد المحاولة.')
+                  ? staticDemo
+                    ? t(
+                        'Enter a comma-separated food ingredient list.',
+                        'أدخل قائمة المكونات مفصولة بفواصل.',
+                      )
+                    : t('Check the barcode digits and try again.', 'تحقق من أرقام الباركود وأعد المحاولة.')
                   : error === 404
                     ? t('Product unavailable. Try another barcode.', 'المنتج غير متاح. جرّب باركود آخر.')
                     : t('Audit unavailable. Try again.', 'الفحص غير متاح. أعد المحاولة.')}

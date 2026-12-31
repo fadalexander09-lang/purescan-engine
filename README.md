@@ -1,15 +1,20 @@
-# PureScan Engine (`purescan-engine`)
+# PureScan Engine
 
-> **Open-source Developer Skill + Modular Starter Architecture** for building **Web (PWA)** and **Mobile (Android/iOS)** apps that combine **0–100 Toxicity & Ingredient Safety Auditing** with **Full Calorie & Nutrition Facts** — verified against live labels, not blindly copied from stale databases.
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open-0C7A5B)](https://fadalexander09-lang.github.io/purescan-engine/)
+[![CI](https://img.shields.io/github/actions/workflow/status/fadalexander09-lang/purescan-engine/ci.yml?branch=main&label=CI)](https://github.com/fadalexander09-lang/purescan-engine/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-57_passing-0C7A5B)](.github/workflows/ci.yml)
+[![JSON Schema](https://img.shields.io/badge/JSON_Schema-Draft_2020--12-475569)](skills/purescan-engine/assets/result-schema.json)
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Release-v1.0.0-brightgreen.svg)](CHANGELOG.md)
-[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-SKILL.md%20Standard-blue.svg)](skills/purescan-engine/SKILL.md)
-[![i18n Ready](https://img.shields.io/badge/i18n-English%20Default%20%7C%20RTL%20Ready-orange.svg)](packages/i18n/src/index.ts)
+[![PureScan flags E171, compares three scoring tiers and switches to Arabic](docs/demo.gif)](https://fadalexander09-lang.github.io/purescan-engine/)
 
-*Translations: [English (Primary)](README.md) · [العربية](README.ar.md)*
+**[Try the Live Demo (runs in your browser, zero install)](https://fadalexander09-lang.github.io/purescan-engine/)**
 
----
+Compare a food label with a database record, inspect each deduction and see how confidence differs from the safety score. Try three sample audits or paste ingredients locally. Live barcode lookup requires the server build.
+
+Build your own scanner with the [developer skill](skills/purescan-engine/SKILL.md), modular TypeScript packages, Next.js PWA and Expo starter.
+
+[Desktop screenshot](docs/screenshot-desktop.png) | [RTL screenshot](docs/screenshot-rtl.png) | [العربية](README.ar.md)
 
 ## Why PureScan Engine?
 

@@ -45,3 +45,21 @@ the sample result’s nutrition and NOVA group. The oil uses generic olive oil n
 from USDA SR Legacy 04053. These examples exercise the verifier with local inputs.
 Scores cover matched rules only. Camera scanning requires HTTPS or localhost, camera
 permission and a browser with BarcodeDetector support.
+
+## GitHub Pages
+
+After the root build and template install, run `npm run build:pages` from this
+directory. It sets `NEXT_PUBLIC_STATIC_DEMO=true`, exports to `out/` and restores
+the API routes and standalone build. Run the builds sequentially.
+
+To test the repository subpath locally, serve a temporary parent directory.
+
+```sh
+site=$(mktemp -d)
+ln -s "$PWD/out" "$site/purescan-engine"
+python3 -m http.server 8080 --bind 127.0.0.1 --directory "$site"
+```
+
+Open <http://127.0.0.1:8080/purescan-engine/>. The three samples and manual
+ingredient audits run locally with bundled reference data. Use the default
+Node build for live barcode lookup.

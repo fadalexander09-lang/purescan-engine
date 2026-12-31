@@ -742,7 +742,7 @@ footer {
     inset-inline-end: 1%;
     inset-block: 0;
     width: min(36%, 390px);
-    background: url('/branch.svg') bottom right/contain no-repeat;
+    background: url('./branch.svg') bottom right/contain no-repeat;
     opacity: 0.76;
     mask: linear-gradient(to right, transparent, #000 23%, #000 89%, transparent);
   }
@@ -804,4 +804,24 @@ footer {
 }
 .additive {
   font-weight: 600;
+}
+.manual {display:block}
+.manual label {position:static;clip-path:none}
+.manual textarea {display:block;width:100%;padding:10px;margin-block:10px;border:var(--border);border-radius:8px;resize:vertical;font-size:16px}
+.manual .submit {width:100%}
+
+/* Keep the ledger in view on short laptop screens. */
+@media (min-width: 1100px) and (max-height: 850px) {
+  header .wrap { height: 56px }
+  .title { padding-block: 10px }
+  .head { padding-block: 11px }
+  .summary { padding-block: 14px }
+  .dial { width: 190px }
+  .dial strong { font-size: 64px }
+  .facts section { padding-block: 14px }
+  th, td { padding-block: 3px }
+  article, .cap, details { padding-block: 9px }
+  .samples button { min-height: 76px; padding-block: 6px }
+  form { margin-top: 16px; padding-top: 16px }
+  .controls { padding-block: 18px }
 }

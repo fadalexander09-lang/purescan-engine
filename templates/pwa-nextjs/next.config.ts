@@ -3,9 +3,19 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  output: 'standalone',
   outputFileTracingRoot: resolve(__dirname, '../..'),
-  outputFileTracingIncludes: { '/api/scan': ['../../data/rulepacks/**/*'] },
+  ...(process.env.NEXT_PUBLIC_STATIC_DEMO === 'true'
+    ? {
+        output: 'export' as const,
+        basePath: '/purescan-engine',
+        assetPrefix: '/purescan-engine/',
+        trailingSlash: true,
+        images: { unoptimized: true },
+      }
+    : {
+        output: 'standalone' as const,
+        outputFileTracingIncludes: { '/api/scan': ['../../data/rulepacks/**/*'] },
+      }),
   transpilePackages: [
     '@purescan/core',
     '@purescan/connectors',

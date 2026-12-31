@@ -17,7 +17,7 @@ venv/
 **/dist/
 build/
 **/.next/
-out/
+**/out/
 **/.expo/
 *.tsbuildinfo
 

@@ -9,7 +9,8 @@
     "postbuild": "node scripts/standalone.mjs",
     "start": "node .next/standalone/templates/pwa-nextjs/server.js",
     "test:production": "node scripts/test-production.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:pages": "node scripts/build-gh-pages.mjs"
   },
   "dependencies": {
     "@purescan/connectors": "file:../../packages/connectors",

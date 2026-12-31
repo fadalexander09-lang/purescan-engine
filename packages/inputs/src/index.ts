@@ -241,21 +241,25 @@ export class PureScanInputRouter {
       }
 
       case 'text-search': {
-        return evaluateScan({
-          scanId: payload.scanId,
-          inputMode: 'text-search',
-          category: payload.category,
-          productName: payload.productName,
-          strictnessTier: payload.strictnessTier,
-          cosmeticApplication: payload.cosmeticApplication,
-          packagingExposure: payload.packagingExposure,
-          ingredients: splitIngredientList(payload.ingredientsText),
-          ingredientsRaw: /[\u0600-\u06ff]/.test(payload.ingredientsText)
-            ? { ar: payload.ingredientsText } : { en: payload.ingredientsText },
-          primarySourceOfTruth: 'merged_verified',
-          provenance: [{ source: 'manual_text', record_id: payload.scanId, retrieved_at: new Date().toISOString() }],
-        }, this.config.rulepackIndex);
+        return evaluateText(payload, this.config.rulepackIndex);
       }
     }
   }
+}
+
+export function evaluateText(payload: Extract<ScanInputPayload, {mode: 'text-search'}>, index: RulepackIndex) {
+  return evaluateScan({
+    scanId: payload.scanId,
+    inputMode: 'text-search',
+    category: payload.category,
+    productName: payload.productName,
+    strictnessTier: payload.strictnessTier,
+    cosmeticApplication: payload.cosmeticApplication,
+    packagingExposure: payload.packagingExposure,
+    ingredients: splitIngredientList(payload.ingredientsText),
+    ingredientsRaw: /[\u0600-\u06ff]/.test(payload.ingredientsText)
+      ? { ar: payload.ingredientsText } : { en: payload.ingredientsText },
+    primarySourceOfTruth: 'merged_verified',
+    provenance: [{ source: 'manual_text', record_id: payload.scanId, retrieved_at: new Date().toISOString() }],
+  }, index);
 }
