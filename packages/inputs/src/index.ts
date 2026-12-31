@@ -1,4 +1,7 @@
 import {
+  evaluateScan,
+  nonNegative,
+  nutrientKeys,
   type BilingualText,
   type InputMode,
   type NutrientProfile,
@@ -9,6 +12,7 @@ import {
 } from '@purescan/core';
 import {
   splitIngredientList,
+  mapBounded,
   type PureScanConnectorHub,
   type UsdaFdcConnector,
 } from '@purescan/connectors';
@@ -18,24 +22,7 @@ import {
   type LiveLabelEvidence,
 } from '@purescan/verifier';
 
-/**
- * Validates EAN-8, UPC-A (12), EAN-13, or GTIN-14 barcode check digits.
- */
-export function validateGtinChecksum(barcode: string): boolean {
-  const digits = barcode.replace(/\s+/g, '');
-  if (!/^\d{8}$|^\d{12,14}$/.test(digits)) return false;
-
-  const body = digits.slice(0, -1);
-  const expectedCheck = Number(digits.slice(-1));
-  let sum = 0;
-
-  for (let i = 0; i < body.length; i++) {
-    const val = Number(body[body.length - 1 - i]);
-    sum += i % 2 === 0 ? val * 3 : val;
-  }
-  const computedCheck = (10 - (sum % 10)) % 10;
-  return computedCheck === expectedCheck;
-}
+export { validateGtinChecksum } from '@purescan/connectors';
 
 export interface MealItemEstimate {
   name: string;
@@ -59,87 +46,58 @@ export async function evaluateMealVision(
   usda: UsdaFdcConnector,
   index: RulepackIndex
 ): Promise<UnifiedScanResult> {
-  const totals: Required<{
-    [K in keyof NutrientProfile]: number;
-  }> = {
-    calories_kcal: 0,
-    protein_g: 0,
-    carbs_g: 0,
-    sugars_g: 0,
-    added_sugars_g: 0,
-    fiber_g: 0,
-    fat_g: 0,
-    saturated_fat_g: 0,
-    trans_fat_g: 0,
-    sodium_mg: 0,
-  };
-
-  let totalGrams = 0;
-  const ingredients: string[] = [];
-
+  const weights = new Map<string, number>();
   for (const item of req.items) {
-    if (item.grams <= 0) continue;
-    totalGrams += item.grams;
-    ingredients.push(item.name);
-
-    const matches = await usda.searchFoods(item.name, 1);
-    const top = matches[0];
-    if (!top) continue;
-
-    const factor = item.grams / 100;
-    const p = top.nutritionPer100g;
-    totals.calories_kcal += (p.calories_kcal ?? 0) * factor;
-    totals.protein_g += (p.protein_g ?? 0) * factor;
-    totals.carbs_g += (p.carbs_g ?? 0) * factor;
-    totals.sugars_g += (p.sugars_g ?? 0) * factor;
-    totals.added_sugars_g += (p.added_sugars_g ?? 0) * factor;
-    totals.fiber_g += (p.fiber_g ?? 0) * factor;
-    totals.fat_g += (p.fat_g ?? 0) * factor;
-    totals.saturated_fat_g += (p.saturated_fat_g ?? 0) * factor;
-    totals.trans_fat_g += (p.trans_fat_g ?? 0) * factor;
-    totals.sodium_mg += (p.sodium_mg ?? 0) * factor;
+    if (nonNegative(item.grams) === 0) continue;
+    const name = item.name.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (!name) throw new TypeError('Missing meal item name');
+    weights.set(name, nonNegative((weights.get(name) ?? 0) + item.grams));
   }
+  const ingredients = [...weights.keys()];
+  const items = await mapBounded(ingredients, 3, async name => ({
+    grams: weights.get(name)!,
+    food: (await usda.searchFoods(name, 1)).find(match =>
+      nutrientKeys.some(key => match.nutritionPer100g[key] != null)),
+  }));
+  const records = items.flatMap(({ food }) => food ? [food.provenance] : []);
+  const totalGrams = nonNegative(items.reduce((sum, item) => sum + item.grams, 0));
+  const matchedGrams = items.reduce((sum, item) => sum + (item.food ? item.grams : 0), 0);
+  if (!matchedGrams || !records.length) throw new Error('No matched meal items');
 
-  // Convert meal totals back to per-100g so computeNutrition() scales cleanly to totalGrams serving
-  const scaleTo100 = totalGrams > 0 ? 100 / totalGrams : 1;
-  const round1 = (v: number) => Math.round(v * 10) / 10;
-
-  const per100g: NutrientProfile = {
-    calories_kcal: round1(totals.calories_kcal * scaleTo100),
-    protein_g: round1(totals.protein_g * scaleTo100),
-    carbs_g: round1(totals.carbs_g * scaleTo100),
-    sugars_g: round1(totals.sugars_g * scaleTo100),
-    added_sugars_g: round1(totals.added_sugars_g * scaleTo100),
-    fiber_g: round1(totals.fiber_g * scaleTo100),
-    fat_g: round1(totals.fat_g * scaleTo100),
-    saturated_fat_g: round1(totals.saturated_fat_g * scaleTo100),
-    trans_fat_g: round1(totals.trans_fat_g * scaleTo100),
-    sodium_mg: round1(totals.sodium_mg * scaleTo100),
-  };
-
-  return verifyAndEvaluate(
-    {
-      source: 'usda_fdc',
-      productName: req.mealName,
-      ingredients,
-      servingSizeG: round1(totalGrams),
-      nutritionPer100g: per100g,
-      provenance: {
-        source: 'usda_fdc',
-        record_id: req.scanId,
-        revision: null,
-        retrieved_at: new Date().toISOString(),
-      },
-    },
-    null,
-    {
-      scanId: req.scanId,
-      inputMode: 'meal-vision',
-      category: 'food',
-      strictnessTier: req.strictnessTier,
-    },
-    index
-  );
+  // A total is known only if every positive-weight item supplied this nutrient.
+  const per100g: NutrientProfile = {};
+  for (const key of nutrientKeys) {
+    let covered = 0;
+    let sum = 0;
+    for (const { food, grams } of items) {
+      const value = food?.nutritionPer100g[key];
+      if (value == null) continue;
+      covered += grams;
+      sum += nonNegative(value) * grams;
+    }
+    per100g[key] = covered === totalGrams ? sum / totalGrams : null;
+  }
+  const result = verifyAndEvaluate({
+    source: 'usda_fdc',
+    productName: req.mealName,
+    ingredients,
+    servingSizeG: totalGrams,
+    nutritionPer100g: per100g,
+    provenance: { source: 'meal_vision_estimate', record_id: req.scanId, retrieved_at: new Date().toISOString() },
+    additionalProvenance: records,
+  }, null, {
+    scanId: req.scanId,
+    inputMode: 'meal-vision',
+    category: 'food',
+    strictnessTier: req.strictnessTier,
+  }, index);
+  if (matchedGrams < totalGrams) {
+    result.summary.headline = {
+      en: 'Incomplete meal estimate. Matched ' + matchedGrams + ' of ' + totalGrams + ' g.',
+      ar: 'تقدير غير مكتمل. تمت مطابقة ' + matchedGrams + ' من ' + totalGrams + ' غ.',
+    };
+  }
+  return result;
 }
 
 export interface RouterConfig {
@@ -155,12 +113,18 @@ export type ScanInputPayload =
       barcode: string;
       category: Extract<ProductCategory, 'food' | 'cosmetics'>;
       strictnessTier: StrictnessTier;
+      packagingExposure?: 'ambient' | 'hot_acidic_fatty';
+      cosmeticApplication?: 'rinse_off' | 'leave_on';
+      enrichMissingNutritionViaUsda?: boolean;
+      resolveUnknownChemicalsViaPubChem?: boolean;
       liveLabelOverlay?: LiveLabelEvidence | null;
     }
   | {
       mode: 'label-vision';
       scanId: string;
       category: ProductCategory;
+      packagingExposure?: 'ambient' | 'hot_acidic_fatty';
+      cosmeticApplication?: 'rinse_off' | 'leave_on';
       strictnessTier: StrictnessTier;
       productName?: BilingualText;
       liveLabel: LiveLabelEvidence;
@@ -177,6 +141,8 @@ export type ScanInputPayload =
       mode: 'text-search';
       scanId: string;
       category: ProductCategory;
+      packagingExposure?: 'ambient' | 'hot_acidic_fatty';
+      cosmeticApplication?: 'rinse_off' | 'leave_on';
       strictnessTier: StrictnessTier;
       productName: BilingualText;
       ingredientsText: string;
@@ -205,13 +171,7 @@ export class PureScanInputRouter {
 
     switch (payload.mode) {
       case 'barcode': {
-        if (!validateGtinChecksum(payload.barcode)) {
-          throw new Error(`Invalid GTIN/EAN/UPC barcode checksum: ${payload.barcode}`);
-        }
-        const prod = await this.config.hub.openFacts.getProductByBarcode(
-          payload.barcode,
-          payload.category
-        );
+        const prod = await this.config.hub.lookupBarcode(payload, this.config.rulepackIndex);
         const dbCandidate: DatabaseCandidate | null = prod
           ? {
               source: prod.source,
@@ -226,6 +186,10 @@ export class PureScanInputRouter {
               nutritionPer100g: prod.nutritionPer100g,
               lastModifiedUnix: prod.lastModifiedUnix,
               provenance: prod.provenance,
+              additionalProvenance: prod.additionalProvenance,
+              nutritionSources: prod.nutritionSources,
+              servingSource: prod.servingSource,
+              nutriScoreGrade: prod.nutriScoreGrade,
             }
           : null;
 
@@ -238,6 +202,8 @@ export class PureScanInputRouter {
             scanId: payload.scanId,
             inputMode: 'barcode',
             category: payload.category,
+            packagingExposure: payload.packagingExposure,
+            cosmeticApplication: payload.cosmeticApplication,
             strictnessTier: payload.strictnessTier,
           },
           this.config.rulepackIndex
@@ -245,27 +211,16 @@ export class PureScanInputRouter {
       }
 
       case 'label-vision': {
-        const db: DatabaseCandidate | null = payload.optionalDbCandidate ?? (payload.productName
-          ? {
-              source: 'open_food_facts_v2',
-              productName: payload.productName,
-              ingredients: payload.liveLabel.ingredients,
-              provenance: {
-                source: 'live_label_ocr',
-                record_id: payload.scanId,
-                revision: null,
-                retrieved_at: new Date().toISOString(),
-              },
-            }
-          : null);
-
         return verifyAndEvaluate(
           payload.optionalDbCandidate ?? null,
           payload.liveLabel,
           {
             scanId: payload.scanId,
             inputMode: 'label-vision',
+            productName: payload.productName,
             category: payload.category,
+            packagingExposure: payload.packagingExposure,
+            cosmeticApplication: payload.cosmeticApplication,
             strictnessTier: payload.strictnessTier,
           },
           this.config.rulepackIndex
@@ -286,22 +241,20 @@ export class PureScanInputRouter {
       }
 
       case 'text-search': {
-        const tokens = splitIngredientList(payload.ingredientsText);
-        return verifyAndEvaluate(
-          null,
-          {
-            ingredients: tokens,
-            ingredientsRaw: { en: payload.ingredientsText, ar: payload.ingredientsText },
-            ocrLegibility: 1.0,
-          },
-          {
-            scanId: payload.scanId,
-            inputMode: 'text-search',
-            category: payload.category,
-            strictnessTier: payload.strictnessTier,
-          },
-          this.config.rulepackIndex
-        );
+        return evaluateScan({
+          scanId: payload.scanId,
+          inputMode: 'text-search',
+          category: payload.category,
+          productName: payload.productName,
+          strictnessTier: payload.strictnessTier,
+          cosmeticApplication: payload.cosmeticApplication,
+          packagingExposure: payload.packagingExposure,
+          ingredients: splitIngredientList(payload.ingredientsText),
+          ingredientsRaw: /[\u0600-\u06ff]/.test(payload.ingredientsText)
+            ? { ar: payload.ingredientsText } : { en: payload.ingredientsText },
+          primarySourceOfTruth: 'merged_verified',
+          provenance: [{ source: 'manual_text', record_id: payload.scanId, retrieved_at: new Date().toISOString() }],
+        }, this.config.rulepackIndex);
       }
     }
   }

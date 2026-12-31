@@ -1,28 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { EfsaIndexFile, EfsaSubstanceRecord, RulepackEntry, RulepackFile } from './types.js';
+import type { ProductCategory, EfsaIndexFile, EfsaSubstanceRecord, RulepackEntry, RulepackFile } from './types.js';
 
-/**
- * Normalizes English and Arabic ingredient tokens for deterministic matching.
- * - Strips Arabic diacritics (tashkeel) and tatweel
- * - Canonicalizes أ/إ/آ -> ا, ى -> ي, ة -> ه
- * - Normalizes whitespace and punctuation
- */
-export function normalizeToken(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
-    .replace(/\bins\s*(\d{3,4}[a-z]?)\b/gi, 'e$1')
-    .replace(/إي\s*(\d{3,4}[a-z]?)/gi, 'e$1')
-    .replace(/اي\s*(\d{3,4}[a-z]?)/gi, 'e$1')
-    .replace(/[()[\]{},;:•·]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+import { normalizeToken } from './normalize.js';
+export { normalizeToken, cleanIngredients } from './normalize.js';
 
 export interface RulepackIndex {
   byCanonicalId: Map<string, RulepackEntry>;
@@ -32,12 +13,15 @@ export interface RulepackIndex {
   efsaByCas: Map<string, EfsaSubstanceRecord>;
   trustedCertifications: Set<string>;
   inertPackagingMaterials: Set<string>;
-  matchToken(token: string): RulepackEntry | undefined;
+  diagnostics: string[];
+  matchAll(token: string, category?: ProductCategory): RulepackEntry[];
+  matchToken(token: string, category?: ProductCategory): RulepackEntry | undefined;
 }
 
 export function createRulepackIndex(
   packs: RulepackFile[],
-  efsaIndex?: EfsaIndexFile
+  efsaIndex?: EfsaIndexFile,
+  diagnostics: string[] = []
 ): RulepackIndex {
   const byCanonicalId = new Map<string, RulepackEntry>();
   const byCas = new Map<string, RulepackEntry>();
@@ -47,6 +31,7 @@ export function createRulepackIndex(
   const trustedCertifications = new Set<string>();
   const inertPackagingMaterials = new Set<string>();
 
+  const patterns: { pattern: RegExp; entry: RulepackEntry }[] = [];
   for (const pack of packs) {
     for (const cert of pack.trusted_certifications ?? []) {
       trustedCertifications.add(normalizeToken(cert));
@@ -55,6 +40,13 @@ export function createRulepackIndex(
       inertPackagingMaterials.add(normalizeToken(mat));
     }
     for (const entry of pack.entries) {
+      const keys = [entry.canonical_id, entry.cas_rn, entry.e_number, entry.name.en,
+        entry.name.ar, ...entry.aliases].filter((key): key is string => !!key);
+      const aliases = [...new Set(keys.map(normalizeToken))].filter(Boolean)
+        .map(key => key.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&'));
+      // Unicode boundaries prevent partial IDs and matches inside longer words.
+      const pattern = new RegExp('(?<![\\p{L}\\p{N}])(?:' + aliases.join('|') + ')(?![\\p{L}\\p{N}])', 'u');
+      patterns.push({ entry, pattern });
       byCanonicalId.set(entry.canonical_id.toLowerCase(), entry);
       if (entry.cas_rn) {
         byCas.set(entry.cas_rn.trim(), entry);
@@ -77,36 +69,16 @@ export function createRulepackIndex(
     }
   }
 
-  const matchToken = (rawToken: string): RulepackEntry | undefined => {
-    const trimmed = rawToken.trim();
-    if (!trimmed) return undefined;
-
-    // 1. Direct CAS RN or canonical ID match
-    if (byCas.has(trimmed)) return byCas.get(trimmed);
-    const lower = trimmed.toLowerCase();
-    if (byCanonicalId.has(lower)) return byCanonicalId.get(lower);
-
-    // 2. Normalized exact alias or E-number match
-    const norm = normalizeToken(trimmed);
-    if (byENumber.has(norm)) return byENumber.get(norm);
-    if (byAlias.has(norm)) return byAlias.get(norm);
-
-    // 3. Extract embedded E-number (e.g. "colorant (e171)")
-    const eMatch = norm.match(/\b(e\d{3,4}[a-z]?)\b/i);
-    if (eMatch?.[1]) {
-      const eFound = byENumber.get(eMatch[1].toLowerCase());
-      if (eFound) return eFound;
-    }
-
-    // 4. Substring phrase match for longer multi-word aliases (>= 4 chars)
-    for (const [alias, entry] of byAlias.entries()) {
-      if (alias.length >= 4 && norm.includes(alias)) {
-        return entry;
+  function matchAll(token: string, category?: ProductCategory): RulepackEntry[] {
+    const norm = normalizeToken(token);
+    const hits = new Map<string, RulepackEntry>();
+    for (const { entry, pattern } of patterns) {
+      if ((!category || entry.category === category) && pattern.test(norm)) {
+        hits.set(entry.canonical_id, entry);
       }
     }
-
-    return undefined;
-  };
+    return [...hits.values()];
+  }
 
   return {
     byCanonicalId,
@@ -116,7 +88,9 @@ export function createRulepackIndex(
     efsaByCas,
     trustedCertifications,
     inertPackagingMaterials,
-    matchToken,
+    matchAll,
+    diagnostics,
+    matchToken: (token, category) => matchAll(token, category)[0],
   };
 }
 
@@ -133,14 +107,22 @@ export function loadRulepacksFromDir(rulepacksDir: string): RulepackIndex {
     JSON.parse(readFileSync(join(rulepacksDir, file), 'utf-8')) as RulepackFile
   );
 
+  const diagnostics: string[] = [];
   let efsaIndex: EfsaIndexFile | undefined;
   try {
     efsaIndex = JSON.parse(
       readFileSync(join(rulepacksDir, 'efsa-oft3-index.json'), 'utf-8')
     ) as EfsaIndexFile;
-  } catch {
+    if (!efsaIndex.by_cas || typeof efsaIndex.by_cas !== 'object' || Array.isArray(efsaIndex.by_cas)) {
+      throw new Error('Missing or invalid by_cas index');
+    }
+    if ('is_sample_subset' in efsaIndex && efsaIndex.is_sample_subset) {
+      diagnostics.push('EFSA index contains a sample subset only.');
+    }
+  } catch (error) {
+    diagnostics.push('EFSA index unavailable: ' + String(error));
     efsaIndex = undefined;
   }
 
-  return createRulepackIndex(packs, efsaIndex);
+  return createRulepackIndex(packs, efsaIndex, diagnostics);
 }

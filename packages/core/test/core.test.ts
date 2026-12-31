@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, copyFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   auditMacroCalories,
+  evaluateProduct,
   computeNutrition,
   evaluateScan,
   loadRulepacksFromDir,
@@ -203,6 +206,111 @@ test('8. Full evaluateScan produces schema-compliant bilingual UnifiedScanResult
   assert.equal(full.schema_version, '1.0.0');
   assert.equal(full.toxicity.score, 100);
   assert.equal(full.verification.macro_calorie_check.status, 'passed');
-  assert.equal(full.verification.confidence_tier, 'high');
+  assert.equal(full.verification.confidence_tier, 'medium'); // Unresolved cultures.
   assert.ok(full.summary.headline.ar.length > 0);
+});
+
+const scan = {
+  scanId: 'test', inputMode: 'barcode', category: 'food', strictnessTier: 'moderate',
+  productName: { en: 'Sample', ar: 'عينة' }, ingredients: ['Unknown'],
+} as const;
+const request = { ...scan, ingredients: [...scan.ingredients] };
+
+test('Unresolved ingredients qualify the headline and confidence', () => {
+  const result = evaluateProduct(request, index);
+  assert.equal(result.product.ingredients_normalized?.[0]?.risk_level, 'unknown');
+  assert.match(result.summary.headline.en, /unresolved/);
+  assert.doesNotMatch(result.summary.headline.en, /clean/i);
+  assert.ok(result.verification.confidence_score < 80);
+});
+
+test('Bounded Unicode aliases, nested identifiers, deduplication and category scoping', () => {
+  for (const token of ['E 171', 'إي ١٧١', 'INS ۱۷۱', 'colorant،E171', 'E-171']) {
+    assert.equal(index.matchToken(token)?.canonical_id, 'E171', token);
+  }
+  for (const token of ['XE171', 'E1710', 'E171a', 'E171foo', 'تجربةE171']) {
+    assert.equal(index.matchToken(token), undefined, token);
+  }
+  const nested = scoreToxicity({ ...request, ingredients: ['E951 (E171)', 'INS 951'] }, index);
+  assert.deepEqual(nested.toxicity.deductions.map(d => d.id).sort(), ['E171', 'E951']);
+  assert.ok(nested.toxicity.score <= 35);
+  assert.equal(scoreToxicity({ ...request, ingredients: ['E250'] }, index).toxicity.score, 55);
+  for (const ingredient of ['Titanium Dioxide', 'TiO2', 'E171']) {
+    const cosmetic = scoreToxicity({ ...request, ingredients: [ingredient], category: 'cosmetics' }, index);
+    assert.equal(cosmetic.toxicity.cap_applied, null);
+    assert.equal(cosmetic.normalizedIngredients[0]?.risk_level, 'unknown');
+  }
+});
+
+test('Packaging precedence, bounded material names and claim checks', () => {
+  const pack = (material: string) => scoreToxicity({
+    ...request, category: 'packaging', ingredients: [], packagingMaterials: [material],
+    packagingExposure: 'hot_acidic_fatty', frontClaims: ['BPA-free'],
+  }, index).toxicity;
+  assert.equal(pack('copper').score, 100);
+  assert.equal(pack('PP').score, 85);
+  assert.deepEqual(pack('BPA plastic').deductions.map(d => d.points), [-75]);
+  for (const material of ['BPS', 'BPF', 'polycarbonate', 'Tritan']) {
+    assert.equal(pack(material).greenwashing_flags.length, 1);
+  }
+  assert.equal(pack('glass').greenwashing_flags.length, 0);
+  const cosmetic = (ingredient: string) => scoreToxicity({
+    ...request, ingredients: [ingredient], category: 'cosmetics',
+    cosmeticApplication: 'leave_on', frontClaims: ['Sulfate-free'],
+  }, index).toxicity;
+  assert.equal(cosmetic('Sodium C14-16 Olefin Sulfonate').greenwashing_flags.length, 1);
+  assert.equal(cosmetic('SLS').greenwashing_flags.length, 1);
+  assert.equal(cosmetic('Parfum').deductions[0]?.points, -18);
+  assert.equal(cosmetic('Parfum').greenwashing_flags.length, 0);
+});
+
+test('Invalid numeric inputs, categories and tiers fail at public boundaries', () => {
+  for (const n of [NaN, Infinity, -Infinity, -1]) {
+    assert.throws(() => evaluateProduct({ ...request, nutritionInput: { per100g: { fat_g: n } } }, index));
+    assert.throws(() => auditMacroCalories({ sodium_mg: n }));
+  }
+  for (const n of [Infinity, NaN, -Infinity]) {
+    assert.throws(() => computeNutrition({ per100g: {}, servingSizeG: n }));
+  }
+  assert.throws(() => evaluateProduct({ ...request, strictnessTier: 'bad' as never }, index));
+  assert.throws(() => evaluateProduct({ ...request, category: 'bad' as never }, index));
+  assert.throws(() => evaluateProduct({ ...request, provenance: [] }, index));
+});
+
+test('Missing serving weights preserve per-100g while all derived values remain unknown', () => {
+  for (const servingSizeG of [null, undefined, 0, -1]) {
+    const n = computeNutrition({ per100g: { calories_kcal: 10 }, servingSizeG });
+    assert.equal(n.serving_size_g, null);
+    assert.equal(n.per_100g.calories_kcal, 10);
+    assert.equal(n.per_serving.calories_kcal, null);
+    assert.ok(Object.values(n.daily_value_pct!).every(x => x === null));
+  }
+});
+
+test('Atwater uses raw deltas, null percentages and verified alcohol', () => {
+  const profile = { calories_kcal: 300, protein_g: 86.275, carbs_g: 0, fat_g: 0 };
+  assert.equal(auditMacroCalories(profile).status, 'mismatch');
+  assert.equal(auditMacroCalories({ ...profile, protein_g: 86.25 }).status, 'passed');
+  assert.equal(auditMacroCalories({ ...profile, calories_kcal: 0 }).delta_pct, null);
+  assert.equal(auditMacroCalories({}).delta_pct, null);
+  const result = evaluateScan({ ...request, nutritionInput: {
+    per100g: { ...profile, protein_g: 0, calories_kcal: 70 }, alcoholGramsPer100g: 10,
+  } }, index);
+  assert.equal(result.verification.macro_calorie_check.calculated_kcal, 70);
+  assert.equal(result.verification.macro_calorie_check.status, 'passed');
+  assert.ok(!JSON.stringify(result).includes('alcoholGramsPer100g'));
+});
+
+test('Rulepack diagnostics disclose absent, corrupt and sample EFSA data', t => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'purescan-test-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  for (const file of ['food-hazards.json', 'cosmetics-sccs-reach.json', 'packaging-textiles.json']) {
+    copyFileSync(resolve(RULEPACKS_DIR, file), resolve(dir, file));
+  }
+  const efsa = resolve(dir, 'efsa-oft3-index.json');
+  assert.match(loadRulepacksFromDir(dir).diagnostics.join(), /unavailable/);
+  writeFileSync(efsa, '{');
+  assert.match(loadRulepacksFromDir(dir).diagnostics.join(), /unavailable/);
+  writeFileSync(efsa, JSON.stringify({ is_sample_subset: true, by_cas: {} }));
+  assert.match(loadRulepacksFromDir(dir).diagnostics.join(), /sample subset/);
 });

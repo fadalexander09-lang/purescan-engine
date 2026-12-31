@@ -1,11 +1,15 @@
 import {
   evaluateScan,
+  normalizeToken,
+  nutrientKeys,
+  type NutrientProfile,
   type ProductCategory,
   type ProvenanceRecord,
   type RulepackIndex,
   type StrictnessTier,
   type UnifiedScanResult,
 } from '@purescan/core';
+import { mapBounded } from './http-resilience.js';
 import { EpaCompToxConnector, type EpaCompToxConfig } from './epa-comptox.js';
 import { OpenFactsConnector, type OpenFactsConfig } from './open-food-facts.js';
 import { PubChemConnector, type PubChemConfig } from './pubchem.js';
@@ -33,7 +37,7 @@ export interface BarcodeScanOptions {
  * PureScanConnectorHub orchestrates the 2026 official API fallback chain:
  * 1. OFF v2 / OBF v2 barcode lookup
  * 2. Optional USDA FDC nutrition enrichment when food calories/macros are missing
- * 3. Local Rulepack + EFSA OFT 3.0 O(1) lookup -> PubChem CAS fallback -> EPA CompTox CTX
+ * 3. Local rulepack lookup -> PubChem CAS fallback -> EPA CompTox CTX
  * 4. Feeds normalized payload directly into `@purescan/core` evaluateScan()
  */
 export class PureScanConnectorHub {
@@ -49,61 +53,76 @@ export class PureScanConnectorHub {
     this.epaCompTox = new EpaCompToxConnector(config.epaCompTox);
   }
 
-  async scanBarcode(
-    options: BarcodeScanOptions,
-    index: RulepackIndex
-  ): Promise<UnifiedScanResult | null> {
+  async lookupBarcode(options: BarcodeScanOptions, index: RulepackIndex) {
     const product = await this.openFacts.getProductByBarcode(options.barcode, options.category);
     if (!product) return null;
-
-    const provenance: ProvenanceRecord[] = [product.provenance];
+    const additionalProvenance: ProvenanceRecord[] = [];
+    const nutritionSources: Partial<Record<keyof NutrientProfile, ProvenanceRecord>> = {};
     let nutritionPer100g = product.nutritionPer100g;
     let servingSizeG = product.servingSizeG;
+    let servingSource: ProvenanceRecord | undefined;
 
-    // 1. Enrich missing food calories/macros via USDA FDC
-    const missingCalories =
-      options.category === 'food' &&
-      (!nutritionPer100g || nutritionPer100g.calories_kcal === null || nutritionPer100g.calories_kcal === undefined);
-
-    if (missingCalories && (options.enrichMissingNutritionViaUsda ?? true)) {
-      const usdaMatches = await this.usda.searchFoods(product.name.en, 1);
-      const best = usdaMatches[0];
-      if (best) {
-        nutritionPer100g = best.nutritionPer100g;
-        servingSizeG = servingSizeG ?? best.servingSizeG;
-        provenance.push(best.provenance);
-      }
-    }
-
-    // 2. Optionally resolve unmatched chemical names via PubChem -> re-match by CAS RN
-    const enrichedIngredients = [...product.ingredientTokens];
-    if (options.resolveUnknownChemicalsViaPubChem) {
-      const unmatched = product.ingredientTokens.filter((t) => !index.matchToken(t)).slice(0, 5);
-      for (const token of unmatched) {
-        const resolved = await this.pubChem.resolveChemicalName(token);
-        if (resolved?.casRn) {
-          provenance.push(resolved.provenance);
-          if (index.matchToken(resolved.casRn)) {
-            enrichedIngredients.push(resolved.casRn);
-          }
-          if (this.epaCompTox.isConfigured) {
-            const ctx = await this.epaCompTox.lookupByCasOrName(resolved.casRn);
-            if (ctx) provenance.push(ctx.provenance);
-          }
+    const enrich = options.category === 'food' && options.enrichMissingNutritionViaUsda !== false &&
+      nutrientKeys.some(key => product.nutritionPer100g?.[key] == null);
+    const unknown = options.resolveUnknownChemicalsViaPubChem
+      ? [...new Set(product.ingredientTokens.filter(t => !index.matchToken(t, options.category)))].slice(0, 5)
+      : [];
+    const [foods, chemicals] = await Promise.all([
+      enrich ? this.usda.searchFoods(product.name.en) : [],
+      mapBounded(unknown, 2, async token => {
+        const compound = await this.pubChem.resolveChemicalName(token);
+        const hazard = compound?.casRn && this.epaCompTox.isConfigured
+          ? await this.epaCompTox.lookupByCasOrName(compound.casRn) : null;
+        return { compound, hazard };
+      }),
+    ]);
+    const match = foods.find(food => {
+      if (food.gtinUpc) return /^\d{8,14}$/.test(food.gtinUpc) &&
+        food.gtinUpc.padStart(14, '0') === product.barcode.padStart(14, '0');
+      return product.brand && food.brandOwner &&
+        normalizeToken(product.brand) === normalizeToken(food.brandOwner) &&
+        normalizeToken(product.name.en) === normalizeToken(food.description);
+    });
+    if (match) {
+      for (const key of nutrientKeys) {
+        const value = match.nutritionPer100g[key];
+        if (nutritionPer100g?.[key] == null && value != null) {
+          nutritionPer100g = { ...nutritionPer100g, [key]: value };
+          nutritionSources[key] = match.provenance;
         }
       }
+      if (!servingSizeG && match.servingSizeG) {
+        servingSizeG = match.servingSizeG;
+        servingSource = match.provenance;
+      }
+      if (servingSource || Object.keys(nutritionSources).length) additionalProvenance.push(match.provenance);
     }
+    const ingredientTokens = [...product.ingredientTokens];
+    for (const { compound, hazard } of chemicals) {
+      if (compound?.casRn && index.matchToken(compound.casRn, options.category)) {
+        ingredientTokens.push(compound.casRn);
+        additionalProvenance.push(compound.provenance);
+      }
+      if (hazard) additionalProvenance.push(hazard.provenance);
+    }
+    return { ...product, ingredientTokens, nutritionPer100g, servingSizeG,
+      servingSource, nutritionSources, additionalProvenance };
+  }
 
+  async scanBarcode(options: BarcodeScanOptions, index: RulepackIndex): Promise<UnifiedScanResult | null> {
+    const product = await this.lookupBarcode(options, index);
+    if (!product) return null;
+    const { nutritionPer100g, servingSizeG } = product;
     return evaluateScan(
       {
-        scanId: `scan_${options.barcode}_${Date.now()}`,
+        scanId: `scan_${product.barcode}_${Date.now()}`,
         inputMode: 'barcode',
         category: options.category,
         strictnessTier: options.strictnessTier,
-        barcode: options.barcode,
+        barcode: product.barcode,
         productName: product.name,
         brand: product.brand,
-        ingredients: enrichedIngredients,
+        ingredients: product.ingredientTokens,
         ingredientsRaw: product.ingredientsRaw,
         packagingMaterials: product.packagingMaterials,
         packagingExposure: options.packagingExposure,
@@ -119,7 +138,7 @@ export class PureScanConnectorHub {
               }
             : null,
         primarySourceOfTruth: product.source,
-        provenance,
+        provenance: [product.provenance, ...product.additionalProvenance],
       },
       index
     );

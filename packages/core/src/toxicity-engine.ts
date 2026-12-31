@@ -1,4 +1,5 @@
-import { normalizeToken, type RulepackIndex } from './rulepack-loader.js';
+import { validateProfile } from './nutrition-engine.js';
+import { cleanIngredients, normalizeToken, type RulepackIndex } from './rulepack-loader.js';
 import type {
   DeductionItem,
   GreenwashingFlag,
@@ -53,6 +54,12 @@ export function scoreToxicity(
   index: RulepackIndex
 ): ToxicityEvaluationOutput {
   const tier = input.strictnessTier;
+  if (!Object.hasOwn(DEDUCTION_MATRIX.high, tier) || typeof tier !== 'string' ||
+      !['food', 'cosmetics', 'packaging', 'textiles'].includes(input.category)) {
+    throw new TypeError('Invalid tier or category');
+  }
+  if (input.novaGroup != null && ![1,2,3,4].includes(input.novaGroup)) throw new TypeError('Invalid NOVA group');
+  if (input.nutritionPer100g) validateProfile(input.nutritionPer100g);
   const deductions: DeductionItem[] = [];
   const seenIds = new Set<string>();
   const normalizedIngredients: NormalizedIngredient[] = [];
@@ -64,19 +71,24 @@ export function scoreToxicity(
   };
 
   // 1. Evaluate ingredients & materials
+  const ingredients = cleanIngredients(input.ingredients);
+  const materials = input.packagingMaterials ?? [];
   const combinedTokens = [
-    ...input.ingredients,
-    ...(input.packagingMaterials ?? []),
+    ...ingredients.map(token => ({ token, material: false })),
+    ...materials.map(token => ({ token, material: true })),
   ];
 
   const isLeaveOn =
     input.category === 'cosmetics' && input.cosmeticApplication === 'leave_on';
   const isHotAcidFat = input.packagingExposure === 'hot_acidic_fatty';
 
-  for (const rawToken of combinedTokens) {
-    const matched = index.matchToken(rawToken);
-    if (!matched) {
-      if (input.ingredients.includes(rawToken) && rawToken.trim()) {
+  const unresolved = new Set<string>();
+  for (const { token: rawToken, material } of combinedTokens) {
+    const matches = index.matchAll(rawToken, material ? 'packaging' : input.category);
+    if (!matches.length) {
+      const key = normalizeToken(rawToken);
+      if (!material && !unresolved.has(key)) {
+        unresolved.add(key);
         normalizedIngredients.push({
           canonical_id: normalizeToken(rawToken).replace(/\s+/g, '_'),
           cas_rn: null,
@@ -84,57 +96,60 @@ export function scoreToxicity(
           pubchem_cid: null,
           dtxsid: null,
           name: { en: rawToken.trim(), ar: rawToken.trim() },
-          risk_level: 'safe',
+          risk_level: 'unknown',
         });
       }
       continue;
     }
 
-    if (seenIds.has(matched.canonical_id)) continue;
-    seenIds.add(matched.canonical_id);
+    for (const matched of matches) {
+      if (seenIds.has(matched.canonical_id)) continue;
+      seenIds.add(matched.canonical_id);
 
-    normalizedIngredients.push({
-      canonical_id: matched.canonical_id,
-      cas_rn: matched.cas_rn,
-      e_number: matched.e_number,
-      pubchem_cid: matched.pubchem_cid,
-      dtxsid: matched.dtxsid,
-      name: matched.name,
-      risk_level: matched.severity,
-    });
-
-    if (matched.severity === 'critical') applyCap(35);
-    if (matched.severity === 'high') applyCap(55);
-
-    let pts = DEDUCTION_MATRIX[matched.severity][tier];
-    if (isLeaveOn && matched.category === 'cosmetics') {
-      pts = Math.round(pts * 1.2);
-    }
-    if (isHotAcidFat && matched.category === 'packaging') {
-      pts = Math.round(pts * 1.5);
-    }
-
-    if (pts < 0) {
-      deductions.push({
-        id: matched.canonical_id,
-        label: matched.name,
-        severity: matched.severity,
-        points: pts,
-        reason: matched.reason,
-        source: matched.source,
-        source_url: matched.source_url,
+      normalizedIngredients.push({
+        canonical_id: matched.canonical_id,
+        cas_rn: matched.cas_rn,
+        e_number: matched.e_number,
+        pubchem_cid: matched.pubchem_cid,
+        dtxsid: matched.dtxsid,
+        name: matched.name,
+        risk_level: matched.severity,
       });
+
+      if (matched.severity === 'critical') applyCap(35);
+      if (matched.severity === 'high') applyCap(55);
+
+      let pts = DEDUCTION_MATRIX[matched.severity][tier];
+      if (isLeaveOn && matched.category === 'cosmetics') {
+        pts = Math.round(pts * 1.2);
+      }
+      if (isHotAcidFat && matched.category === 'packaging') {
+        pts = Math.round(pts * 1.5);
+      }
+
+      if (pts < 0) {
+        deductions.push({
+          id: matched.canonical_id,
+          label: matched.name,
+          severity: matched.severity,
+          points: pts,
+          reason: matched.reason,
+          source: matched.source,
+          source_url: matched.source_url,
+        });
+      }
     }
   }
 
   // 2. Packaging heat+acid+fat warning for generic plastic (when not already flagged as PFAS/BPA)
   if (
     isHotAcidFat &&
-    (input.packagingMaterials ?? []).some((m) => {
+    !deductions.some(d => index.byCanonicalId.get(d.id.toLowerCase())?.category === 'packaging') &&
+    materials.some((m) => {
       const n = normalizeToken(m);
       return (
         !index.inertPackagingMaterials.has(n) &&
-        (n.includes('plastic') || n.includes('pet') || n.includes('pp') || n.includes('بلاستيك'))
+        /(?<![\p{L}\p{N}])(?:plastic|pet|pp|بلاستيك)(?![\p{L}\p{N}])/u.test(n)
       );
     })
   ) {
@@ -239,6 +254,25 @@ export function scoreToxicity(
 
   for (const claim of input.frontClaims ?? []) {
     const nc = normalizeToken(claim);
+    if (input.category === 'cosmetics' && /\bsul(?:f|ph)ate[- ]free\b|خال من الكبريتات/u.test(nc) &&
+        (seenIds.has('sodium_lauryl_sulfate') ||
+          ingredients.some(t => /\bsodium c14\s*-\s*16 olefin sulfonate\b/.test(normalizeToken(t))))) {
+      greenwashingFlags.push({ claim, finding: {
+        en: 'Check the sulfate-free claim against the listed sulfate or alternative surfactant.',
+        ar: 'تحقق من ادعاء الخلو من الكبريتات ومن المواد المنظفة المدرجة أو البديلة.',
+      } });
+    }
+    if (/\bbpa[- ]free\b|خال من البيسفينول/u.test(nc) &&
+        (seenIds.has('bpa_epoxy_liner') || materials.some(t => {
+          const material = normalizeToken(t);
+          return /\b(bps|bpf|bisphenol [sf])\b/.test(material) ||
+            (isHotAcidFat && /\b(polycarbonate|tritan)\b/.test(material));
+        }))) {
+      greenwashingFlags.push({ claim, finding: {
+        en: 'Check the BPA-free claim and verify the liner or plastic composition.',
+        ar: 'تحقق من ادعاء الخلو من مادة BPA ومن تركيبة البطانة أو البلاستيك.',
+      } });
+    }
     if (
       (nc.includes('natural') || nc.includes('طبيعي')) &&
       (input.novaGroup === 4 ||

@@ -2,9 +2,13 @@ import {
   auditMacroCalories,
   evaluateScan,
   normalizeToken,
+  cleanIngredients,
+  nutrientKeys,
+  validateProfile,
   type BilingualText,
   type InputMode,
   type NutrientProfile,
+  type NutriScoreGrade,
   type PrimarySourceOfTruth,
   type ProductCategory,
   type ProvenanceRecord,
@@ -20,6 +24,7 @@ export interface DatabaseCandidate {
   productName: BilingualText;
   brand?: string | null;
   ingredients: string[];
+  alcoholGramsPer100g?: number;
   ingredientsRaw?: { en?: string | null; ar?: string | null };
   packagingMaterials?: string[];
   novaGroup?: 1 | 2 | 3 | 4 | null;
@@ -27,10 +32,15 @@ export interface DatabaseCandidate {
   nutritionPer100g?: NutrientProfile | null;
   lastModifiedUnix?: number | null;
   provenance: ProvenanceRecord;
+  additionalProvenance?: ProvenanceRecord[];
+  servingSource?: ProvenanceRecord;
+  nutritionSources?: Partial<Record<keyof NutrientProfile, ProvenanceRecord>>;
+  nutriScoreGrade?: NutriScoreGrade;
 }
 
 export interface LiveLabelEvidence {
   ingredients: string[];
+  alcoholGramsPer100g?: number;
   ingredientsRaw?: { en?: string | null; ar?: string | null };
   servingSizeG?: number | null;
   nutritionPer100g?: NutrientProfile | null;
@@ -45,6 +55,7 @@ export interface VerifyAndEvaluateOptions {
   inputMode: InputMode;
   category: ProductCategory;
   strictnessTier: StrictnessTier;
+  productName?: BilingualText;
   region?: string | null;
   certifications?: string[];
   packagingExposure?: 'ambient' | 'hot_acidic_fatty';
@@ -53,40 +64,25 @@ export interface VerifyAndEvaluateOptions {
   nowUnixSec?: number;
 }
 
-function canonicalizeSet(tokens: string[], index: RulepackIndex): Set<string> {
-  const out = new Set<string>();
-  for (const t of tokens) {
-    const matched = index.matchToken(t);
-    if (matched) {
-      out.add(matched.canonical_id.toLowerCase());
-    } else {
-      const norm = normalizeToken(t);
-      if (norm) out.add(norm);
-    }
-  }
-  return out;
-}
-
-export function computeJaccardOverlap(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 && b.size === 0) return 1;
-  if (a.size === 0 || b.size === 0) return 0;
-  let intersection = 0;
-  for (const item of a) {
-    if (b.has(item)) intersection += 1;
-  }
-  const union = a.size + b.size - intersection;
-  return Math.round((intersection / union) * 1000) / 1000;
-}
-
-function findHighRiskIds(tokens: string[], index: RulepackIndex): Set<string> {
+function evidence(tokens: string[], index: RulepackIndex, category: ProductCategory) {
+  const ids = new Set<string>();
   const risky = new Set<string>();
-  for (const t of tokens) {
-    const m = index.matchToken(t);
-    if (m && (m.severity === 'critical' || m.severity === 'high')) {
-      risky.add(m.canonical_id);
+  for (const token of tokens) {
+    const matches = index.matchAll(token, category);
+    if (!matches.length) ids.add(normalizeToken(token));
+    for (const m of matches) {
+      ids.add(m.canonical_id.toLowerCase());
+      if (m.severity === 'critical' || m.severity === 'high') risky.add(m.canonical_id);
     }
   }
-  return risky;
+  return { ids, risky };
+}
+
+export function computeJaccardOverlap(a: Set<string>, b: Set<string>): number | null {
+  if (!a.size || !b.size) return null;
+  let intersection = 0;
+  for (const item of a) if (b.has(item)) intersection++;
+  return intersection / (a.size + b.size - intersection);
 }
 
 /**
@@ -102,22 +98,21 @@ export function verifyAndEvaluate(
   index: RulepackIndex
 ): UnifiedScanResult {
   const nowSec = options.nowUnixSec ?? Math.floor(Date.now() / 1000);
+  if (!Number.isFinite(nowSec) || nowSec < 0) throw new RangeError('Invalid reference time');
+  if (db) db = { ...db, ingredients: cleanIngredients(db.ingredients) };
+  if (live) live = { ...live, ingredients: cleanIngredients(live.ingredients) };
+  for (const source of [db, live]) {
+    if (source?.nutritionPer100g) validateProfile(source.nutritionPer100g);
+    if (source?.servingSizeG != null && !Number.isFinite(source.servingSizeG)) throw new RangeError('Invalid serving size');
+  }
   const nowIso = new Date(nowSec * 1000).toISOString();
   const preferLive = options.preferLiveLabelOnConflict ?? true;
 
   const conflicts: VerificationConflict[] = [];
   const provenance: ProvenanceRecord[] = [];
-  if (db) provenance.push(db.provenance);
-  if (live) {
-    provenance.push(
-      live.provenance ?? {
-        source: 'live_label_ocr',
-        record_id: options.scanId,
-        revision: null,
-        retrieved_at: nowIso,
-      }
-    );
-  }
+  if (db) provenance.push(db.provenance, ...(db.additionalProvenance ?? []));
+  const liveRecord = live?.provenance ?? { source: 'live_label_ocr', record_id: options.scanId, retrieved_at: nowIso };
+  if (live) provenance.push(liveRecord);
   if (provenance.length === 0) {
     provenance.push({
       source: 'purescan_verifier_manual',
@@ -133,30 +128,29 @@ export function verifyAndEvaluate(
   let lowOcrQuality = false;
 
   // Stage A & B: DB vs Live Label cross-check
-  if (live && live.ocrLegibility < 0.7) {
+  if (live && (!live.ingredients.length || !Number.isFinite(live.ocrLegibility) ||
+      live.ocrLegibility < 0.7 || live.ocrLegibility > 1)) {
     lowOcrQuality = true;
     confidence -= 20;
     conflicts.push({
       code: 'LOW_OCR_QUALITY',
       severity: 'medium',
       message: {
-        en: `Live label OCR legibility is low (${Math.round(live.ocrLegibility * 100)}%); please recapture in better lighting.`,
-        ar: `وضوح قراءة الملصق الحي منخفض (${Math.round(live.ocrLegibility * 100)}%)؛ يرجى إعادة التصوير بإضاءة أوضح.`,
+        en: 'Label ingredients are missing or unreadable. Please recapture the label.',
+        ar: 'المكونات مفقودة أو غير مقروءة. يرجى إعادة تصوير الملصق.',
       },
     });
   }
 
-  if (db && live && !lowOcrQuality) {
-    const dbSet = canonicalizeSet(db.ingredients, index);
-    const liveSet = canonicalizeSet(live.ingredients, index);
+  if (db?.ingredients.length && live && !lowOcrQuality) {
+    const { ids: dbSet, risky: dbRisky } = evidence(db.ingredients, index, options.category);
+    const { ids: liveSet, risky: liveRisky } = evidence(live.ingredients, index, options.category);
     overlapRatio = computeJaccardOverlap(dbSet, liveSet);
 
-    const dbRisky = findHighRiskIds(db.ingredients, index);
-    const liveRisky = findHighRiskIds(live.ingredients, index);
     const addedRisky = [...liveRisky].filter((id) => !dbRisky.has(id));
     const removedRisky = [...dbRisky].filter((id) => !liveRisky.has(id));
 
-    if (overlapRatio < 0.75 || addedRisky.length > 0 || removedRisky.length > 0) {
+    if (overlapRatio !== null && (overlapRatio < 0.75 || addedRisky.length > 0 || removedRisky.length > 0)) {
       reformulationDetected = true;
       confidence -= 25;
       const diffDetailEn =
@@ -176,10 +170,8 @@ export function verifyAndEvaluate(
           ar: `تعارض في المكونات بين قاعدة البيانات والملصق الحي (نسبة التطابق ${Math.round(overlapRatio * 100)}%).${diffDetailAr}`,
         },
       });
-    } else if (overlapRatio >= 0.85) {
+    } else if (overlapRatio !== null && overlapRatio >= 0.85) {
       confidence += 35;
-    } else {
-      confidence += 15;
     }
 
     // Serving size mismatch (> 10%)
@@ -202,16 +194,16 @@ export function verifyAndEvaluate(
         });
       }
     }
-  } else if (live && !db && !lowOcrQuality) {
-    confidence += live.ocrLegibility >= 0.9 ? 25 : 15;
+  } else if (live && !db?.ingredients.length && !lowOcrQuality) {
+    confidence += live.ocrLegibility >= 0.9 ? 25 : 0;
   }
 
   // DB freshness signal
-  if (db?.lastModifiedUnix) {
+  if (db?.lastModifiedUnix && Number.isFinite(db.lastModifiedUnix) && db.lastModifiedUnix > 0 && db.lastModifiedUnix <= nowSec) {
     const ageDays = (nowSec - db.lastModifiedUnix) / 86400;
     if (ageDays <= 365) {
       confidence += 10;
-    } else if (ageDays > 730 && !live) {
+    } else if (ageDays > 730 && (!live || lowOcrQuality)) {
       confidence -= 15;
       conflicts.push({
         code: 'STALE_DB_RECORD',
@@ -225,50 +217,41 @@ export function verifyAndEvaluate(
   }
 
   // Source-of-Truth Policy
-  let primarySource: PrimarySourceOfTruth;
-  let winningIngredients: string[];
-  let winningNutrition: NutrientProfile | null;
-  let winningServingG: number | null;
-  let winningRaw: { en?: string | null; ar?: string | null };
-
-  if (options.inputMode === 'meal-vision') {
-    primarySource = 'meal_vision_estimate';
-    confidence -= 25;
-    winningIngredients = live?.ingredients ?? db?.ingredients ?? [];
-    winningNutrition = live?.nutritionPer100g ?? db?.nutritionPer100g ?? null;
-    winningServingG = live?.servingSizeG ?? db?.servingSizeG ?? null;
-    winningRaw = live?.ingredientsRaw ?? db?.ingredientsRaw ?? {};
-  } else if (live && !lowOcrQuality && (!db || (reformulationDetected && preferLive && live.ocrLegibility >= 0.85))) {
-    primarySource = 'live_label_ocr';
-    winningIngredients = live.ingredients;
-    winningNutrition = live.nutritionPer100g ?? db?.nutritionPer100g ?? null;
-    winningServingG = live.servingSizeG ?? db?.servingSizeG ?? null;
-    winningRaw = live.ingredientsRaw ?? db?.ingredientsRaw ?? {};
-  } else if (db && live && !lowOcrQuality && !reformulationDetected) {
-    primarySource = 'merged_verified';
-    winningIngredients = live.ingredients.length >= db.ingredients.length ? live.ingredients : db.ingredients;
-    winningNutrition = live.nutritionPer100g ?? db.nutritionPer100g ?? null;
-    winningServingG = live.servingSizeG ?? db.servingSizeG ?? null;
-    winningRaw = {
-      en: live.ingredientsRaw?.en ?? db.ingredientsRaw?.en ?? null,
-      ar: live.ingredientsRaw?.ar ?? db.ingredientsRaw?.ar ?? null,
-    };
-  } else if (db) {
-    primarySource = db.source;
-    winningIngredients = db.ingredients;
-    winningNutrition = db.nutritionPer100g ?? null;
-    winningServingG = db.servingSizeG ?? null;
-    winningRaw = db.ingredientsRaw ?? {};
-  } else {
-    primarySource = 'live_label_ocr';
-    winningIngredients = live?.ingredients ?? [];
-    winningNutrition = live?.nutritionPer100g ?? null;
-    winningServingG = live?.servingSizeG ?? null;
-    winningRaw = live?.ingredientsRaw ?? {};
+  const meal = options.inputMode === 'meal-vision';
+  if (meal) confidence -= 25;
+  const usableLive = live && !lowOcrQuality &&
+    (!db?.ingredients.length || !reformulationDetected || (preferLive && live.ocrLegibility >= 0.85))
+    ? live : null;
+  const merged = !!(usableLive && db?.ingredients.length && !reformulationDetected);
+  const primarySource: PrimarySourceOfTruth = meal ? 'meal_vision_estimate' :
+    merged ? 'merged_verified' : usableLive ? 'live_label_ocr' : db?.source ?? 'merged_verified';
+  const winner = merged && db && usableLive && db.ingredients.length > usableLive.ingredients.length
+    ? db : usableLive ?? db;
+  const winningIngredients = winner?.ingredients ?? [];
+  const winningRaw = winner?.ingredientsRaw ?? {};
+  const winningNutrition: NutrientProfile = {};
+  // The schema has no field map. Keep record identity and tag field assignments in source.
+  function attribute(field: string, record?: ProvenanceRecord) {
+    if (record) provenance.push({ ...record, source: record.source + ':' + field });
   }
-
-  // Stage C: Macro-calorie arithmetic check on winning nutrition
-  const macroCheck = auditMacroCalories(winningNutrition);
+  if (winningIngredients.length) attribute('ingredients', winner === db ? db?.provenance : liveRecord);
+  for (const key of nutrientKeys) {
+    const liveValue = usableLive?.nutritionPer100g?.[key];
+    const value = liveValue ?? db?.nutritionPer100g?.[key] ?? null;
+    winningNutrition[key] = value;
+    if (value != null) attribute(key, liveValue != null ? liveRecord :
+      db?.nutritionSources?.[key] ?? db?.provenance);
+  }
+  const liveServing = usableLive?.servingSizeG;
+  const useLiveServing = liveServing != null && liveServing > 0;
+  const winningServingG = useLiveServing ? liveServing : db?.servingSizeG ?? null;
+  if (winningServingG && winningServingG > 0) attribute('serving_size_g', useLiveServing ? liveRecord : db?.servingSource ?? db?.provenance);
+  const hasNutrition = options.category === 'food' &&
+    !!(usableLive?.nutritionPer100g || db?.nutritionPer100g);
+  const alcohol = usableLive?.alcoholGramsPer100g ?? db?.alcoholGramsPer100g;
+  const macroCheck = auditMacroCalories(hasNutrition ? winningNutrition : null, alcohol);
+  const missingNutrition = options.category === 'food' && macroCheck.status === 'not_applicable';
+  if (missingNutrition) confidence -= 20;
   if (macroCheck.status === 'passed') {
     confidence += 10;
   } else if (macroCheck.status === 'mismatch') {
@@ -277,27 +260,32 @@ export function verifyAndEvaluate(
       code: 'MACRO_CALORIE_MISMATCH',
       severity: 'medium',
       message: {
-        en: `Reported calories (${macroCheck.reported_kcal} kcal) disagree with macro calculation (${macroCheck.calculated_kcal} kcal, Δ${macroCheck.delta_pct}%).`,
-        ar: `السعرات المعلنة (${macroCheck.reported_kcal} سعرة) لا تتطابق مع مجموع الماكروز (${macroCheck.calculated_kcal} سعرة، فرق ${macroCheck.delta_pct}%).`,
+        en: `Reported calories (${macroCheck.reported_kcal} kcal) disagree with macro calculation (${macroCheck.calculated_kcal} kcal).`,
+        ar: `السعرات المعلنة (${macroCheck.reported_kcal} سعرة) لا تتطابق مع مجموع الماكروز (${macroCheck.calculated_kcal} سعرة).`,
       },
     });
   }
 
   // Missing ingredients penalty
-  if (winningIngredients.length === 0 && options.category !== 'packaging') {
+  if ((!winningIngredients.length || (live && !live.ingredients.length)) && options.category !== 'packaging') {
     confidence -= 20;
     conflicts.push({
       code: 'MISSING_INGREDIENTS',
       severity: 'high',
       message: {
-        en: 'No ingredients available from database or live label; scan the ingredients panel.',
-        ar: 'لا توجد قائمة مكونات في القاعدة أو الملصق؛ يرجى تصوير قائمة المكونات.',
+        en: 'Ingredient evidence is incomplete. Scan the ingredients panel.',
+        ar: 'قائمة المكونات غير مكتملة؛ يرجى تصوير قائمة المكونات.',
       },
     });
   }
 
-  // Clamp confidence & evaluate through @purescan/core
-  const finalConfidence = Math.max(0, Math.min(100, Math.round(confidence)));
+  const matches = winningIngredients.map(token => index.matchAll(token, options.category));
+  const unresolved = matches.some(entries => !entries.length);
+  const identified = matches.filter(entries => entries.some(m => m.cas_rn || m.e_number)).length;
+  if (winningIngredients.length && identified / winningIngredients.length >= 0.9) confidence += 10;
+  if (unresolved) confidence -= 20;
+  const ceiling = unresolved || !winningIngredients.length || lowOcrQuality || missingNutrition ? 79 : 100;
+  const finalConfidence = Math.max(0, Math.min(ceiling, Math.round(confidence)));
   const confidenceTier = finalConfidence >= 80 ? 'high' : finalConfidence >= 50 ? 'medium' : 'low';
 
   const result = evaluateScan(
@@ -308,21 +296,23 @@ export function verifyAndEvaluate(
       category: options.category,
       strictnessTier: options.strictnessTier,
       barcode: db?.barcode ?? null,
-      productName: db?.productName ?? { en: 'Scanned Label', ar: 'ملصق ممسوح' },
+      productName: options.productName ?? db?.productName ?? { en: 'Scanned Label', ar: 'ملصق ممسوح' },
       brand: db?.brand ?? null,
       region: options.region ?? null,
       ingredients: winningIngredients,
       ingredientsRaw: winningRaw,
-      packagingMaterials: live?.packagingMaterials ?? db?.packagingMaterials ?? [],
+      packagingMaterials: usableLive?.packagingMaterials?.length ? usableLive.packagingMaterials : db?.packagingMaterials ?? [],
       certifications: options.certifications ?? [],
-      frontClaims: live?.frontClaims ?? [],
+      frontClaims: usableLive?.frontClaims ?? [],
       packagingExposure: options.packagingExposure,
       cosmeticApplication: options.cosmeticApplication,
       novaGroup: db?.novaGroup ?? null,
       nutritionInput:
-        options.category === 'food' && winningNutrition
+        hasNutrition
           ? {
               per100g: winningNutrition,
+              alcoholGramsPer100g: alcohol,
+              nutriScoreGrade: db?.nutriScoreGrade,
               servingSizeG: winningServingG,
             }
           : null,

@@ -14,7 +14,7 @@
       "command": "npx",
       "args": ["-y", "@jagjeevan/openfoodfacts-mcp"],
       "env": {
-        "OFF_USER_AGENT": "PureScanEngine/0.1 (https://github.com/fadalexander09-lang/purescan-engine)"
+        "OFF_USER_AGENT": "PureScanEngine/1.0.0 (https://github.com/fadalexander09-lang/purescan-engine)"
       },
       "description": "Open Food Facts API v2 MCP for live barcode, NOVA, and Nutri-Score testing"
     },

@@ -10,6 +10,8 @@ import {
   PubChemConnector,
   PureScanConnectorHub,
   TtlCache,
+  TokenBucketRateLimiter,
+  normalizeGtin,
   UsdaFdcConnector,
   type FetchLike,
 } from '../src/index.js';
@@ -160,7 +162,12 @@ test('5. PubChemConnector resolves CID + CAS RN and caches repeat queries', asyn
   assert.equal(httpCalls, callsAfterFirst, 'Second lookup must be served from cache');
 });
 
-test('6. EpaCompToxConnector degrades gracefully without key and sends x-api-key when configured', async () => {
+test('6. EpaCompToxConnector degrades gracefully without key and sends x-api-key when configured', async (t) => {
+  for (const name of ['EPA_CTX_API_KEY', 'EPA_COMPTOX_API_KEY']) {
+    const saved = process.env[name];
+    delete process.env[name];
+    t.after(() => { if (saved !== undefined) process.env[name] = saved; });
+  }
   const unconfigured = new EpaCompToxConnector({ apiKey: '' });
   assert.equal(unconfigured.isConfigured, false);
   assert.equal(await unconfigured.lookupByCasOrName('80-05-7'), null);
@@ -188,7 +195,7 @@ test('7. PureScanConnectorHub orchestrates OFF -> USDA fallback -> PubChem CAS -
       return mockResponse({
         status: 1,
         product: {
-          code: '999000111',
+          code: '3017620422003',
           product_name: 'Sparkling Diet Cola',
           product_name_ar: 'كولا دايت فوارة',
           ingredients_text: 'Carbonated Water, NutraSweetMysteryChemical',
@@ -202,6 +209,7 @@ test('7. PureScanConnectorHub orchestrates OFF -> USDA fallback -> PubChem CAS -
         foods: [
           {
             fdcId: 555001,
+            gtinUpc: '3017620422003',
             description: 'Sparkling Diet Cola',
             servingSize: 330,
             servingSizeUnit: 'ml',
@@ -230,12 +238,13 @@ test('7. PureScanConnectorHub orchestrates OFF -> USDA fallback -> PubChem CAS -
   const hub = new PureScanConnectorHub({
     openFacts: { appName: 'PureScanHub', contactEmail: 'dev@purescan.dev', fetchImpl: fakeFetch },
     usda: { apiKey: 'TEST', fetchImpl: fakeFetch },
+    epaCompTox: { fetchImpl: fakeFetch },
     pubChem: { fetchImpl: fakeFetch },
   });
 
   const scan = await hub.scanBarcode(
     {
-      barcode: '999000111',
+      barcode: '3017620422003',
       category: 'food',
       strictnessTier: 'moderate',
       resolveUnknownChemicalsViaPubChem: true,
@@ -252,4 +261,150 @@ test('7. PureScanConnectorHub orchestrates OFF -> USDA fallback -> PubChem CAS -
   );
   assert.ok(scan.verification.provenance.some((p) => p.source === 'usda_fdc'));
   assert.ok(scan.verification.provenance.some((p) => p.source === 'pubchem_pug_rest'));
+});
+
+test('Cache bounds include serialized bytes and reject invalid settings', () => {
+  for (const bad of [0, -1, NaN, Infinity]) {
+    assert.throws(() => new TtlCache(bad));
+    assert.throws(() => new TtlCache(10, bad));
+    assert.throws(() => new TtlCache(10, 2, bad));
+    assert.throws(() => new TokenBucketRateLimiter(1, bad));
+    assert.throws(() => new TokenBucketRateLimiter(bad, 1));
+  }
+  const cache = new TtlCache<string>(1000, 5, 16);
+  cache.set('a', 'x');
+  cache.set('b', 'y');
+  assert.equal(cache.get('a'), undefined);
+  cache.set('c', 'x'.repeat(17));
+  assert.equal(cache.size, 1);
+  assert.throws(() => cache.set('d', '', NaN));
+});
+
+test('Timeout remains active while reading a slow body and redirects are forbidden', async () => {
+  let aborted = false;
+  let cancelled = false;
+  let redirect: string | undefined;
+  const r = await fetchJsonWithRetry('https://example.test', {
+    timeoutMs: 15, maxRetries: 0,
+    fetchImpl: async (_, init) => {
+      redirect = init?.redirect;
+      init?.signal?.addEventListener('abort', () => { aborted = true; });
+      // A stalled stream never emits a chunk. The request deadline must cancel its reader.
+      return new Response(new ReadableStream({ cancel() { cancelled = true; } }));
+    },
+  });
+  assert.equal(redirect, 'error');
+  assert.equal(aborted, true);
+  assert.equal(cancelled, true);
+  assert.equal(r.ok, false);
+  assert.match(r.error!, /timed out/);
+});
+
+test('Response byte cap counts actual UTF-8 bytes and checks declared lengths', async () => {
+  for (const response of [mockResponse('مرحبا'), mockResponse({}, 200, { 'content-length': '100' })]) {
+    const r = await fetchJsonWithRetry('https://example.test', {
+      maxResponseBytes: 8, fetchImpl: async () => response,
+    });
+    assert.equal(r.ok, false);
+    assert.match(r.error!, /oversized/);
+  }
+});
+
+test('Retry-After beyond the total deadline prevents another request', async () => {
+  let calls = 0;
+  const r = await fetchJsonWithRetry('https://example.test', {
+    totalTimeoutMs: 200, retryDelayMs: 0,
+    fetchImpl: async () => {
+      calls++;
+      return mockResponse({}, 429, { 'retry-after': '60' });
+    },
+  });
+  assert.equal(r.status, 429);
+  assert.equal(calls, 1);
+});
+
+test('Concurrent PubChem callers share the five-per-second rolling limit', async () => {
+  const times: number[] = [];
+  const fetchImpl: FetchLike = async () => {
+    times.push(Date.now());
+    return mockResponse({}, 404);
+  };
+  const clients = [1, 2].map(() => new PubChemConnector({ maxRequestsPerSecond: 5, fetchImpl }));
+  await Promise.all(Array.from({ length: 7 }, (_, i) => clients[i % 2]!.resolveChemicalName('test' + i)));
+  assert.equal(times.length, 7);
+  for (let i = 5; i < times.length; i++) assert.ok(times[i]! - times[i - 5]! >= 1000);
+});
+
+test('Only trusted origins may receive requests, including keyed services', () => {
+  for (const baseUrl of ['http://api-ccte.epa.gov', 'https://example.test', 'http://localhost:8080']) {
+    assert.throws(() => new EpaCompToxConnector({ baseUrl }));
+    assert.throws(() => new UsdaFdcConnector({ baseUrl }));
+    assert.throws(() => new PubChemConnector({ baseUrl }));
+    assert.throws(() => new OpenFactsConnector({ foodBaseUrl: baseUrl, appName: 'tests', contactEmail: 'test@example.org' }));
+  }
+});
+
+test('Connector rejects invalid codes before fetch and caches canonical GTINs', async () => {
+  const urls: string[] = [];
+  const off = new OpenFactsConnector({ appName: 'tests', contactEmail: 'test@example.org',
+    fetchImpl: async url => { urls.push(String(url)); return mockResponse({ status: 1, product: {} }); },
+  });
+  for (const bad of ['../test', '3017620422004', '3017620422003?x', '3017620422003\n']) {
+    await assert.rejects(off.getProductByBarcode(bad));
+  }
+  assert.equal(normalizeGtin('301 7620422003'), '3017620422003');
+  await off.getProductByBarcode('301 7620422003');
+  await off.getProductByBarcode('3017620422003');
+  assert.equal(urls.length, 1);
+  assert.ok(urls[0]?.includes('/3017620422003.json'));
+});
+
+test('USDA requires explicit demo consent and never assumes water density', async () => {
+  const saved = process.env.USDA_FDC_API_KEY;
+  delete process.env.USDA_FDC_API_KEY;
+  try {
+    let calls = 0;
+    const fetchImpl: FetchLike = async url => {
+      calls++;
+      assert.ok(String(url).includes('DEMO_KEY'));
+      return mockResponse({ foods: [{ fdcId: 45, description: 'Oil', servingSize: 20, servingSizeUnit: 'ml' }] });
+    };
+    assert.deepEqual(await new UsdaFdcConnector({ fetchImpl }).searchFoods('oil'), []);
+    assert.deepEqual(await new UsdaFdcConnector({ apiKey: 'DEMO_KEY', fetchImpl }).searchFoods('oil'), []);
+    assert.equal(calls, 0);
+    const [oil] = await new UsdaFdcConnector({ allowDemoKey: true, fetchImpl }).searchFoods('oil');
+    assert.equal(oil?.servingSizeG, null);
+    assert.equal(oil?.usingDemoKey, true);
+  } finally {
+    if (saved !== undefined) process.env.USDA_FDC_API_KEY = saved;
+  }
+});
+
+test('EPA hazard failure is retried on the next lookup and differs from a confirmed zero', async () => {
+  let calls = 0;
+  const epa = new EpaCompToxConnector({ apiKey: 'test', fetchImpl: async url => {
+    if (String(url).includes('/chemical/')) return mockResponse([{ dtxsid: 'DTXSID1234' }]);
+    return ++calls === 1 ? mockResponse({}, 403) : mockResponse([]);
+  } });
+  assert.equal(await epa.lookupByCasOrName('test'), null);
+  assert.equal((await epa.lookupByCasOrName('test'))?.hazardRecordsCount, 0);
+  assert.equal(calls, 2);
+});
+
+test('Chemical enrichment is deduplicated and bounded to two simultaneous lookups', async () => {
+  let pending = 0, max = 0, calls = 0;
+  const hub = new PureScanConnectorHub({ openFacts: { appName: 'test', contactEmail: 't@test.com',
+    fetchImpl: async () => mockResponse({ status: 1, product: { ingredients_text: 'aa, aa, bb, cc, dd' } }),
+  } });
+  hub.pubChem.resolveChemicalName = async () => {
+    calls++;
+    max = Math.max(max, ++pending);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    pending--;
+    return null;
+  };
+  await hub.lookupBarcode({ barcode: '3017620422003', category: 'food', strictnessTier: 'standard',
+    enrichMissingNutritionViaUsda: false, resolveUnknownChemicalsViaPubChem: true }, index);
+  assert.equal(calls, 4);
+  assert.equal(max, 2);
 });

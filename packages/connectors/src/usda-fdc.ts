@@ -1,5 +1,6 @@
 import type { NutrientProfile, ProvenanceRecord } from '@purescan/core';
 import {
+  trustedBase,
   fetchJsonWithRetry,
   TtlCache,
   type FetchLike,
@@ -23,6 +24,7 @@ const USDA_NUTRIENT_IDS = {
 
 export interface UsdaFdcConfig {
   apiKey?: string;
+  allowDemoKey?: boolean;
   baseUrl?: string;
   cacheTtlMs?: number;
   fetchImpl?: FetchLike;
@@ -32,6 +34,7 @@ export interface UsdaFoodMatch {
   fdcId: number;
   description: string;
   brandOwner: string | null;
+  gtinUpc?: string;
   servingSizeG: number | null;
   nutritionPer100g: NutrientProfile;
   usingDemoKey: boolean;
@@ -44,6 +47,7 @@ interface RawUsdaSearchResponse {
     fdcId: number;
     description: string;
     brandOwner?: string;
+    gtinUpc?: string;
     servingSize?: number;
     servingSizeUnit?: string;
     foodNutrients?: Array<{
@@ -61,17 +65,20 @@ export class UsdaFdcConnector {
   private readonly fetchImpl?: FetchLike;
 
   constructor(config: UsdaFdcConfig = {}) {
-    const key = config.apiKey?.trim() || process.env['USDA_FDC_API_KEY']?.trim() || 'DEMO_KEY';
-    this.apiKey = key;
+    const key = config.apiKey?.trim() || process.env['USDA_FDC_API_KEY']?.trim() || (config.allowDemoKey ? 'DEMO_KEY' : '');
+    this.apiKey = key === 'DEMO_KEY' && !config.allowDemoKey ? '' : key;
     this.usingDemoKey = key === 'DEMO_KEY';
-    this.baseUrl = config.baseUrl ?? 'https://api.nal.usda.gov/fdc/v1';
+    this.baseUrl = trustedBase('https://api.nal.usda.gov/fdc/v1', config.baseUrl, config.fetchImpl);
     this.cache = new TtlCache<UsdaFoodMatch[]>(config.cacheTtlMs ?? 24 * 60 * 60 * 1000);
     this.fetchImpl = config.fetchImpl;
   }
 
   async searchFoods(query: string, pageSize = 5): Promise<UsdaFoodMatch[]> {
     const q = query.trim();
-    if (!q) return [];
+    if (!this.apiKey || !q) return [];
+    if (q.length > 512 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50) {
+      throw new RangeError('Invalid USDA search');
+    }
 
     const cacheKey = `${q.toLowerCase()}:${pageSize}`;
     const cached = this.cache.get(cacheKey);
@@ -82,15 +89,17 @@ export class UsdaFdcConnector {
       fetchImpl: this.fetchImpl,
     });
 
-    if (!resp.ok || !resp.data?.foods) {
+    if (!resp.ok || !Array.isArray(resp.data?.foods)) {
       return [];
     }
 
     const nowIso = new Date().toISOString();
-    const matches: UsdaFoodMatch[] = resp.data.foods.map((item) => {
+    const matches: UsdaFoodMatch[] = resp.data.foods.filter(item =>
+      item && Number.isSafeInteger(item.fdcId) && item.fdcId > 0 && typeof item.description === 'string'
+    ).map((item) => {
       const byId = new Map<number, number>();
-      for (const n of item.foodNutrients ?? []) {
-        if (typeof n.nutrientId === 'number' && typeof n.value === 'number') {
+      for (const n of Array.isArray(item.foodNutrients) ? item.foodNutrients : []) {
+        if (n && typeof n.nutrientId === 'number' && typeof n.value === 'number' && Number.isFinite(n.value) && n.value >= 0) {
           byId.set(n.nutrientId, n.value);
         }
       }
@@ -110,14 +119,15 @@ export class UsdaFdcConnector {
 
       const servingSizeG =
         typeof item.servingSize === 'number' &&
-        (item.servingSizeUnit?.toLowerCase() === 'g' || item.servingSizeUnit?.toLowerCase() === 'ml')
+        Number.isFinite(item.servingSize) && item.servingSize > 0 && item.servingSizeUnit?.toLowerCase() === 'g'
           ? item.servingSize
           : null;
 
       return {
         fdcId: item.fdcId,
         description: item.description,
-        brandOwner: item.brandOwner ?? null,
+        gtinUpc: typeof item.gtinUpc === 'string' ? item.gtinUpc : undefined,
+        brandOwner: typeof item.brandOwner === 'string' ? item.brandOwner : null,
         servingSizeG,
         nutritionPer100g,
         usingDemoKey: this.usingDemoKey,

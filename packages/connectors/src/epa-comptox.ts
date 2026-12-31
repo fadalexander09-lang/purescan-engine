@@ -1,5 +1,7 @@
 import type { ProvenanceRecord } from '@purescan/core';
 import {
+  encodeSegment,
+  trustedBase,
   fetchJsonWithRetry,
   TtlCache,
   type FetchLike,
@@ -38,8 +40,9 @@ export class EpaCompToxConnector {
   private readonly fetchImpl?: FetchLike;
 
   constructor(config: EpaCompToxConfig = {}) {
-    this.apiKey = config.apiKey?.trim() || process.env['EPA_CTX_API_KEY']?.trim() || null;
-    this.baseUrl = config.baseUrl ?? 'https://api-ccte.epa.gov';
+    this.apiKey = config.apiKey?.trim() || process.env['EPA_CTX_API_KEY']?.trim() ||
+      process.env['EPA_COMPTOX_API_KEY']?.trim() || null;
+    this.baseUrl = trustedBase('https://api-ccte.epa.gov', config.baseUrl, config.fetchImpl);
     this.cache = new TtlCache<CompToxChemicalSummary | null>(
       config.cacheTtlMs ?? 30 * 24 * 60 * 60 * 1000
     );
@@ -59,7 +62,7 @@ export class EpaCompToxConnector {
     const cached = this.cache.get(cacheKey);
     if (cached !== undefined) return cached;
 
-    const searchUrl = `${this.baseUrl}/chemical/search/equal/${encodeURIComponent(clean)}`;
+    const searchUrl = `${this.baseUrl}/chemical/search/equal/${encodeSegment(clean)}`;
     const searchResp = await fetchJsonWithRetry<RawCtxSearchItem[]>(searchUrl, {
       headers: { 'x-api-key': this.apiKey },
       fetchImpl: this.fetchImpl,
@@ -67,21 +70,22 @@ export class EpaCompToxConnector {
 
     const first = searchResp.data?.[0];
     if (!searchResp.ok || !first?.dtxsid) {
-      this.cache.set(cacheKey, null, 60 * 60 * 1000);
+      if (searchResp.ok || searchResp.status === 404) this.cache.set(cacheKey, null, 60 * 60 * 1000);
       return null;
     }
 
-    const hazardUrl = `${this.baseUrl}/hazard/all/search/by-dtxsid/${encodeURIComponent(first.dtxsid)}`;
+    const hazardUrl = `${this.baseUrl}/hazard/all/search/by-dtxsid/${encodeSegment(first.dtxsid)}`;
     const hazardResp = await fetchJsonWithRetry<unknown[]>(hazardUrl, {
       headers: { 'x-api-key': this.apiKey },
       fetchImpl: this.fetchImpl,
     });
 
+    if (!hazardResp.ok || !Array.isArray(hazardResp.data)) return null;
     const summary: CompToxChemicalSummary = {
       dtxsid: first.dtxsid,
       casrn: first.casrn ?? null,
       preferredName: first.preferredName ?? clean,
-      hazardRecordsCount: Array.isArray(hazardResp.data) ? hazardResp.data.length : 0,
+      hazardRecordsCount: hazardResp.data.length,
       provenance: {
         source: 'epa_comptox_ctx_v1_2',
         record_id: first.dtxsid,

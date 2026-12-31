@@ -1,5 +1,5 @@
 import { auditMacroCalories, computeNutrition, type ComputeNutritionInput } from './nutrition-engine.js';
-import type { RulepackIndex } from './rulepack-loader.js';
+import { cleanIngredients, type RulepackIndex } from './rulepack-loader.js';
 import { scoreToxicity, type ToxicityInput } from './toxicity-engine.js';
 import type {
   BilingualText,
@@ -33,7 +33,21 @@ export function evaluateScan(
   request: EvaluateScanRequest,
   index: RulepackIndex
 ): UnifiedScanResult {
+  if (!request.scanId?.trim() || !request.productName?.en?.trim() || !request.productName?.ar?.trim() ||
+      !['barcode', 'text-search', 'meal-vision', 'label-vision'].includes(request.inputMode)) {
+    throw new TypeError('Invalid scan identity or input mode');
+  }
+  if (request.primarySourceOfTruth !== undefined &&
+      !['live_label_ocr', 'open_food_facts_v2', 'open_beauty_facts_v2', 'usda_fdc',
+        'meal_vision_estimate', 'merged_verified'].includes(request.primarySourceOfTruth)) {
+    throw new TypeError('Invalid primary source');
+  }
+  if (request.provenance && (!request.provenance.length || request.provenance.some(p =>
+    !p.source?.trim() || !Number.isFinite(Date.parse(p.retrieved_at))))) {
+    throw new TypeError('Invalid provenance');
+  }
   const scannedAt = request.scannedAt ?? new Date().toISOString();
+  if (!Number.isFinite(Date.parse(scannedAt))) throw new TypeError('Invalid scan timestamp');
   const nutrition =
     request.category === 'food' && request.nutritionInput
       ? computeNutrition(request.nutritionInput)
@@ -47,7 +61,7 @@ export function evaluateScan(
     index
   );
 
-  const macroCheck = auditMacroCalories(nutrition?.per_100g);
+  const macroCheck = auditMacroCalories(nutrition?.per_100g, request.nutritionInput?.alcoholGramsPer100g);
   const conflicts: VerificationConflict[] = [];
   let confidence = 75;
 
@@ -59,13 +73,17 @@ export function evaluateScan(
       code: 'MACRO_CALORIE_MISMATCH',
       severity: 'medium',
       message: {
-        en: `Reported calories (${macroCheck.reported_kcal} kcal) differ from macro sum (${macroCheck.calculated_kcal} kcal) by ${macroCheck.delta_pct}%.`,
-        ar: `السعرات المعلنة (${macroCheck.reported_kcal} سعرة) تختلف عن مجموع الماكروز (${macroCheck.calculated_kcal} سعرة) بنسبة ${macroCheck.delta_pct}%.`,
+        en: `Reported calories (${macroCheck.reported_kcal} kcal) differ from macro sum (${macroCheck.calculated_kcal} kcal).`,
+        ar: `السعرات المعلنة (${macroCheck.reported_kcal} سعرة) تختلف عن مجموع الماكروز (${macroCheck.calculated_kcal} سعرة).`,
       },
     });
   }
 
-  if (request.ingredients.length === 0) {
+  const missing = !cleanIngredients(request.ingredients).length && request.category !== 'packaging';
+  const unresolved = normalizedIngredients.filter(i => i.risk_level === 'unknown').length;
+  if (unresolved) confidence -= 20;
+  if (request.category === 'food' && macroCheck.status === 'not_applicable') confidence -= 20;
+  if (missing) {
     confidence -= 20;
     conflicts.push({
       code: 'MISSING_INGREDIENTS',
@@ -94,10 +112,20 @@ export function evaluateScan(
       ar: `يُنصح بالحذر (${toxicity.score}/100): تم رصد عدة إضافات أو عوامل خطورة.`,
     },
     avoid: {
-      en: `Avoid (${toxicity.score}/100): contains critical banned or high-hazard substance(s).`,
-      ar: `يُنصح بتجنّبه (${toxicity.score}/100): يحتوي على مواد محظورة أو عالية الخطورة.`,
+      en: `Avoid (${toxicity.score}/100). Review the listed deductions.`,
+      ar: `يُنصح بتجنّبه (${toxicity.score}/100): راجع الخصومات المدرجة.`,
     },
   };
+
+  const headline = verdictHeadlines[toxicity.verdict];
+  if (missing || unresolved) {
+    const warning = missing ? 'Missing ingredient list' : String(unresolved) + ' unresolved ingredient(s)';
+    const warningAr = missing ? 'قائمة المكونات مفقودة' : String(unresolved) + ' مكونات غير مؤكدة';
+    headline.en = warning + '. Verify the label. ' +
+      (toxicity.verdict === 'clean' ? 'Only known matches were scored.' : headline.en);
+    headline.ar = warningAr + '. تحقق من الملصق. ' +
+      (toxicity.verdict === 'clean' ? 'التقييم للمكونات المعروفة فقط.' : headline.ar);
+  }
 
   const cleanerAlternativeTip: BilingualText =
     request.category === 'food'
@@ -151,8 +179,11 @@ export function evaluateScan(
       ],
     },
     summary: {
-      headline: verdictHeadlines[toxicity.verdict],
+      headline,
       cleaner_alternative_tip: cleanerAlternativeTip,
     },
   };
 }
+
+// Both public entry points apply the same runtime checks.
+export const evaluateProduct = evaluateScan;

@@ -1,5 +1,7 @@
 import type { ProvenanceRecord } from '@purescan/core';
 import {
+  encodeSegment,
+  trustedBase,
   fetchJsonWithRetry,
   TokenBucketRateLimiter,
   TtlCache,
@@ -43,6 +45,9 @@ interface RawPropsResponse {
   };
 }
 
+// All instances in this process share the upstream rolling quota.
+const upstream = new TokenBucketRateLimiter(5, 5);
+
 export class PubChemConnector {
   private readonly baseUrl: string;
   private readonly limiter: TokenBucketRateLimiter;
@@ -50,10 +55,12 @@ export class PubChemConnector {
   private readonly fetchImpl?: FetchLike;
 
   constructor(config: PubChemConfig = {}) {
-    this.baseUrl = config.baseUrl ?? 'https://pubchem.ncbi.nlm.nih.gov/rest/pug';
-    // Safely under PubChem's 5 req/s ceiling
-    const rps = Math.min(4, Math.max(1, config.maxRequestsPerSecond ?? 4));
-    this.limiter = new TokenBucketRateLimiter(rps, rps);
+    this.baseUrl = trustedBase('https://pubchem.ncbi.nlm.nih.gov/rest/pug', config.baseUrl, config.fetchImpl);
+    if (config.maxRequestsPerSecond != null && !Number.isFinite(config.maxRequestsPerSecond)) {
+      throw new RangeError('Invalid rate');
+    }
+    const rps = Math.min(5, config.maxRequestsPerSecond ?? 4);
+    this.limiter = new TokenBucketRateLimiter(rps, rps, upstream);
     this.cache = new TtlCache<PubChemCompoundResolution | null>(
       config.cacheTtlMs ?? 30 * 24 * 60 * 60 * 1000
     );
@@ -68,15 +75,15 @@ export class PubChemConnector {
     const cached = this.cache.get(cacheKey);
     if (cached !== undefined) return cached;
 
-    const cidUrl = `${this.baseUrl}/compound/name/${encodeURIComponent(clean)}/cids/JSON`;
+    const cidUrl = `${this.baseUrl}/compound/name/${encodeSegment(clean)}/cids/JSON`;
     const cidResp = await fetchJsonWithRetry<RawCidResponse>(cidUrl, {
       fetchImpl: this.fetchImpl,
       rateLimiter: this.limiter,
     });
 
     const cid = cidResp.data?.IdentifierList?.CID?.[0];
-    if (!cidResp.ok || typeof cid !== 'number') {
-      this.cache.set(cacheKey, null, 60 * 60 * 1000); // Cache misses for 1h
+    if (!cidResp.ok || typeof cid !== 'number' || !Number.isSafeInteger(cid) || cid <= 0) {
+      if (cidResp.ok || cidResp.status === 404) this.cache.set(cacheKey, null, 60 * 60 * 1000); // Cache misses for 1h
       return null;
     }
 

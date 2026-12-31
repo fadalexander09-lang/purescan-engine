@@ -1,3 +1,4 @@
+import { normalizeGtin } from './gtin.js';
 import {
   saltGramsToSodiumMg,
   type BilingualText,
@@ -6,6 +7,7 @@ import {
   type ProvenanceRecord,
 } from '@purescan/core';
 import {
+  trustedBase,
   fetchJsonWithRetry,
   TtlCache,
   type FetchLike,
@@ -78,10 +80,10 @@ interface RawOffResponse {
 }
 
 function numOrNull(v: unknown): number | null {
-  if (typeof v === 'number' && Number.isFinite(v)) return v;
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
   if (typeof v === 'string' && v.trim() !== '') {
     const parsed = Number(v);
-    return Number.isFinite(parsed) ? parsed : null;
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
   }
   return null;
 }
@@ -96,7 +98,7 @@ export function splitIngredientList(raw: string | null | undefined): string[] {
     if (ch === '(' || ch === '[') depth += 1;
     else if ((ch === ')' || ch === ']') && depth > 0) depth -= 1;
 
-    if ((ch === ',' || ch === '،' || ch === ';') && depth === 0) {
+    if ((ch === ',' || ch === '،' || ch === ';' || ch === '؛') && depth === 0) {
       const cleaned = current.trim().replace(/\.$/, '');
       if (cleaned) tokens.push(cleaned);
       current = '';
@@ -121,8 +123,8 @@ export class OpenFactsConnector {
       throw new Error('OpenFactsConnector requires appName and contactEmail for User-Agent compliance');
     }
     this.userAgent = `${config.appName}/${config.appVersion ?? '1.0.0'} (${config.contactEmail})`;
-    this.foodBaseUrl = config.foodBaseUrl ?? 'https://world.openfoodfacts.org/api/v2';
-    this.beautyBaseUrl = config.beautyBaseUrl ?? 'https://world.openbeautyfacts.org/api/v2';
+    this.foodBaseUrl = trustedBase('https://world.openfoodfacts.org/api/v2', config.foodBaseUrl, config.fetchImpl);
+    this.beautyBaseUrl = trustedBase('https://world.openbeautyfacts.org/api/v2', config.beautyBaseUrl, config.fetchImpl);
     this.cache = new TtlCache<NormalizedProductRecord>(config.cacheTtlMs ?? 24 * 60 * 60 * 1000);
     this.fetchImpl = config.fetchImpl;
   }
@@ -131,8 +133,7 @@ export class OpenFactsConnector {
     barcode: string,
     domain: 'food' | 'cosmetics' = 'food'
   ): Promise<NormalizedProductRecord | null> {
-    const cleanCode = barcode.trim();
-    if (!cleanCode) return null;
+    const cleanCode = normalizeGtin(barcode);
 
     const cacheKey = `${domain}:${cleanCode}`;
     const cached = this.cache.get(cacheKey);
@@ -152,6 +153,7 @@ export class OpenFactsConnector {
     }
 
     const p = resp.data.product;
+    if (p.code && p.code !== cleanCode) return null;
     const nameEn = p.product_name?.trim() || p.product_name_ar?.trim() || `Product ${cleanCode}`;
     const nameAr = p.product_name_ar?.trim() || nameEn;
 

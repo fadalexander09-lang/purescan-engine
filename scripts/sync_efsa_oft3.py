@@ -26,7 +26,7 @@ import openpyxl
 
 ZENODO_RECORD_ID = "19388272"
 ZENODO_API_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD_ID}"
-USER_AGENT = "Mozilla/5.0 (compatible; Google-Agent; +https://developers.google.com/crawling/docs/crawlers-fetchers/google-agent)"
+USER_AGENT = "PureScanEngine/1.0.0 (https://github.com/fadalexander09-lang/purescan-engine)"
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 OUT_FILE = ROOT / "data" / "rulepacks" / "efsa-oft3-index.json"

@@ -1,4 +1,5 @@
-import type { BilingualText, ConfidenceTier, StrictnessTier, VerdictCode } from '@purescan/core';
+import { normalizeToken } from '@purescan/core/normalize';
+import type { VerificationResult, BilingualText, ConfidenceTier, StrictnessTier, VerdictCode } from '@purescan/core';
 
 export type SupportedLocale = 'en' | 'ar';
 export type TextDirection = 'ltr' | 'rtl';
@@ -54,8 +55,8 @@ export const UI_LABELS = {
 
   banners: {
     conflictDetected: {
-      en: 'Label conflict detected — live packaging took priority over database record.',
-      ar: 'تم رصد تعارض مع قاعدة البيانات — تم اعتماد بيانات الملصق الحي.',
+      en: 'Review the scan evidence and verification warnings.',
+      ar: 'راجع أدلة الفحص وتنبيهات التحقق.',
     },
     promptBackLabel: {
       en: 'Photograph the back label for higher verification confidence.',
@@ -92,8 +93,8 @@ export const E_NUMBER_GLOSSARY: Record<string, ENumberEntry> = {
 };
 
 export function lookupENumber(code: string): ENumberEntry | undefined {
-  const normalized = code.trim().toUpperCase().replace(/^INS\s*/i, 'E');
-  return E_NUMBER_GLOSSARY[normalized];
+  const normalized = normalizeToken(code).toUpperCase();
+  return Object.hasOwn(E_NUMBER_GLOSSARY, normalized) ? E_NUMBER_GLOSSARY[normalized] : undefined;
 }
 
 export function pickText(text: BilingualText, locale: SupportedLocale): string {
@@ -106,7 +107,7 @@ export function formatNutrientValue(
   locale: SupportedLocale,
   easternArabicDigits = false
 ): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
+  if (value === null || value === undefined || !Number.isFinite(value)) {
     return locale === 'ar' ? 'غير متوفر' : 'N/A';
   }
   const formatter = new Intl.NumberFormat(
@@ -115,4 +116,9 @@ export function formatNutrientValue(
   );
   const unitLabel = pickText(UI_LABELS.units[unit], locale);
   return `${formatter.format(value)} ${unitLabel}`;
+}
+
+// Use the verifier's localized, code-specific explanations including all concurrent conflicts.
+export function conflictBanner(verification: Pick<VerificationResult, 'conflicts'>, locale: SupportedLocale): string {
+  return verification.conflicts.map(conflict => pickText(conflict.message, locale)).join(' ');
 }
