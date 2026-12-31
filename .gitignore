@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+.expo/
+*.tsbuildinfo
+
+# Local caches & generated binary data
+data/cache/
+data/raw/*.xlsx
+data/raw/*.zip
+data/raw/*.jsonl.gz
+*.sqlite
+*.db
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*.log
+*.swp

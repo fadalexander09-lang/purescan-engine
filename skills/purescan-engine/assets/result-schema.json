@@ -1,0 +1,320 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/fadalexander09-lang/purescan-engine/schemas/result-schema.json",
+  "title": "PureScan Unified Scan Result",
+  "description": "Canonical bilingual output schema combining 0-100 toxicity auditing, full nutrition facts, and internal verification metadata.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "scan_id",
+    "scanned_at",
+    "input_mode",
+    "category",
+    "product",
+    "toxicity",
+    "verification",
+    "summary"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "scan_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scanned_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "input_mode": {
+      "type": "string",
+      "enum": ["barcode", "label-vision", "meal-vision", "text-search"]
+    },
+    "category": {
+      "type": "string",
+      "enum": ["food", "cosmetics", "packaging", "textiles"]
+    },
+    "product": {
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "barcode": { "type": ["string", "null"] },
+        "name": { "$ref": "#/$defs/BilingualText" },
+        "brand": { "type": ["string", "null"] },
+        "region": { "type": ["string", "null"] },
+        "packaging_materials": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "certifications": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "ingredients_raw": {
+          "type": "object",
+          "properties": {
+            "en": { "type": ["string", "null"] },
+            "ar": { "type": ["string", "null"] }
+          },
+          "additionalProperties": false
+        },
+        "ingredients_normalized": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["canonical_id", "name", "risk_level"],
+            "additionalProperties": false,
+            "properties": {
+              "canonical_id": { "type": "string" },
+              "cas_rn": { "type": ["string", "null"] },
+              "e_number": { "type": ["string", "null"] },
+              "pubchem_cid": { "type": ["integer", "null"] },
+              "dtxsid": { "type": ["string", "null"] },
+              "name": { "$ref": "#/$defs/BilingualText" },
+              "risk_level": {
+                "type": "string",
+                "enum": ["safe", "low", "moderate", "high", "critical", "unknown"]
+              }
+            }
+          }
+        }
+      }
+    },
+    "toxicity": {
+      "type": "object",
+      "required": [
+        "score",
+        "verdict",
+        "strictness_tier",
+        "cap_applied",
+        "deductions",
+        "greenwashing_flags"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["clean", "acceptable", "caution", "avoid"]
+        },
+        "strictness_tier": {
+          "type": "string",
+          "enum": ["standard", "moderate", "strict"]
+        },
+        "cap_applied": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "nova_group": {
+          "type": ["integer", "null"],
+          "minimum": 1,
+          "maximum": 4
+        },
+        "deductions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "label", "severity", "points", "reason", "source"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "$ref": "#/$defs/BilingualText" },
+              "severity": {
+                "type": "string",
+                "enum": ["low", "moderate", "high", "critical"]
+              },
+              "points": {
+                "type": "number",
+                "maximum": 0
+              },
+              "reason": { "$ref": "#/$defs/BilingualText" },
+              "source": { "type": "string" },
+              "source_url": { "type": ["string", "null"] }
+            }
+          }
+        },
+        "greenwashing_flags": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["claim", "finding"],
+            "additionalProperties": false,
+            "properties": {
+              "claim": { "type": "string" },
+              "finding": { "$ref": "#/$defs/BilingualText" }
+            }
+          }
+        }
+      }
+    },
+    "nutrition": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["serving_size_g", "per_100g", "per_serving"],
+      "properties": {
+        "serving_size_g": { "type": ["number", "null"], "minimum": 0 },
+        "serving_label": { "$ref": "#/$defs/BilingualText" },
+        "nutriscore_grade": {
+          "type": ["string", "null"],
+          "enum": ["a", "b", "c", "d", "e", null]
+        },
+        "per_100g": { "$ref": "#/$defs/NutrientProfile" },
+        "per_serving": { "$ref": "#/$defs/NutrientProfile" },
+        "daily_value_pct": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "calories": { "type": ["number", "null"] },
+            "protein": { "type": ["number", "null"] },
+            "carbs": { "type": ["number", "null"] },
+            "fat": { "type": ["number", "null"] },
+            "saturated_fat": { "type": ["number", "null"] },
+            "fiber": { "type": ["number", "null"] },
+            "sodium": { "type": ["number", "null"] }
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "confidence_score",
+        "confidence_tier",
+        "conflict_detected",
+        "primary_source_of_truth",
+        "macro_calorie_check",
+        "conflicts",
+        "provenance"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "confidence_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "confidence_tier": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "conflict_detected": { "type": "boolean" },
+        "primary_source_of_truth": {
+          "type": "string",
+          "enum": [
+            "live_label_ocr",
+            "open_food_facts_v2",
+            "open_beauty_facts_v2",
+            "usda_fdc",
+            "meal_vision_estimate",
+            "merged_verified"
+          ]
+        },
+        "ingredient_overlap_ratio": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "macro_calorie_check": {
+          "type": "object",
+          "required": ["status"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": ["passed", "mismatch", "not_applicable"]
+            },
+            "reported_kcal": { "type": ["number", "null"] },
+            "calculated_kcal": { "type": ["number", "null"] },
+            "delta_pct": { "type": ["number", "null"] }
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "severity", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "REFORMULATION_DETECTED",
+                  "SERVING_SIZE_MISMATCH",
+                  "MACRO_CALORIE_MISMATCH",
+                  "LOW_OCR_QUALITY",
+                  "STALE_DB_RECORD",
+                  "MISSING_INGREDIENTS"
+                ]
+              },
+              "severity": {
+                "type": "string",
+                "enum": ["low", "medium", "high"]
+              },
+              "message": { "$ref": "#/$defs/BilingualText" }
+            }
+          }
+        },
+        "provenance": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["source", "retrieved_at"],
+            "additionalProperties": false,
+            "properties": {
+              "source": { "type": "string" },
+              "record_id": { "type": ["string", "null"] },
+              "revision": { "type": ["string", "integer", "null"] },
+              "retrieved_at": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["headline", "cleaner_alternative_tip"],
+      "additionalProperties": false,
+      "properties": {
+        "headline": { "$ref": "#/$defs/BilingualText" },
+        "cleaner_alternative_tip": { "$ref": "#/$defs/BilingualText" }
+      }
+    }
+  },
+  "$defs": {
+    "BilingualText": {
+      "type": "object",
+      "required": ["en", "ar"],
+      "additionalProperties": false,
+      "properties": {
+        "en": { "type": "string", "minLength": 1 },
+        "ar": { "type": "string", "minLength": 1 }
+      }
+    },
+    "NutrientProfile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calories_kcal": { "type": ["number", "null"], "minimum": 0 },
+        "protein_g": { "type": ["number", "null"], "minimum": 0 },
+        "carbs_g": { "type": ["number", "null"], "minimum": 0 },
+        "sugars_g": { "type": ["number", "null"], "minimum": 0 },
+        "added_sugars_g": { "type": ["number", "null"], "minimum": 0 },
+        "fiber_g": { "type": ["number", "null"], "minimum": 0 },
+        "fat_g": { "type": ["number", "null"], "minimum": 0 },
+        "saturated_fat_g": { "type": ["number", "null"], "minimum": 0 },
+        "trans_fat_g": { "type": ["number", "null"], "minimum": 0 },
+        "sodium_mg": { "type": ["number", "null"], "minimum": 0 }
+      }
+    }
+  }
+}

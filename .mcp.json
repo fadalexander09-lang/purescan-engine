@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "context7": {
+      "type": "http",
+      "url": "https://mcp.context7.com/mcp",
+      "description": "Up-to-date library and API documentation lookup (Upstash Context7)"
+    },
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "description": "Official GitHub MCP Server for repository, branch, issue, and PR automation"
+    },
+    "openfoodfacts": {
+      "command": "npx",
+      "args": ["-y", "@jagjeevan/openfoodfacts-mcp"],
+      "env": {
+        "OFF_USER_AGENT": "PureScanEngine/0.1 (https://github.com/fadalexander09-lang/purescan-engine)"
+      },
+      "description": "Open Food Facts API v2 MCP for live barcode, NOVA, and Nutri-Score testing"
+    },
+    "pubchem": {
+      "command": "npx",
+      "args": ["-y", "pubchem-mcp-server"],
+      "description": "PubChem chemical database MCP for CAS, CID, synonyms, and toxicity verification"
+    },
+    "usda-nutrition": {
+      "command": "uvx",
+      "args": ["nutrition-mcp-server"],
+      "description": "USDA FoodData Central MCP for calorie and micronutrient verification"
+    }
+  }
+}

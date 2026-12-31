@@ -1,0 +1,182 @@
+{
+  "schema_version": "1.0.0",
+  "scan_id": "ps_demo_20261231_001",
+  "scanned_at": "2026-12-31T10:05:00Z",
+  "input_mode": "barcode",
+  "category": "food",
+  "product": {
+    "barcode": "3017620422003",
+    "name": {
+      "en": "Chocolate Hazelnut Spread (Demo Fixture)",
+      "ar": "كريمة شوكولاتة بالبندق (نموذج اختباري)"
+    },
+    "brand": "DemoBrand",
+    "region": "MENA",
+    "packaging_materials": ["glass_jar", "pp_plastic_lid"],
+    "certifications": [],
+    "ingredients_raw": {
+      "en": "Sugar, Palm Oil, Hazelnuts (13%), Skimmed Milk Powder, Fat-Reduced Cocoa, Emulsifier: Lecithins (Soy E322), Vanillin.",
+      "ar": "سكر، زيت نخيل، بندق (13%)، حليب منزوع الدسم مجفف، كاكاو قليل الدسم، مستحلب: ليسيثين الصويا (E322)، فانيلين."
+    },
+    "ingredients_normalized": [
+      {
+        "canonical_id": "E322",
+        "cas_rn": "8002-43-5",
+        "e_number": "E322",
+        "pubchem_cid": 5287971,
+        "dtxsid": "DTXSID4027411",
+        "name": {
+          "en": "Soy Lecithin",
+          "ar": "ليسيثين الصويا"
+        },
+        "risk_level": "safe"
+      },
+      {
+        "canonical_id": "vanillin_synthetic",
+        "cas_rn": "121-33-5",
+        "e_number": null,
+        "pubchem_cid": 1183,
+        "dtxsid": "DTXSID1021955",
+        "name": {
+          "en": "Synthetic Vanillin",
+          "ar": "فانيلين صناعي"
+        },
+        "risk_level": "low"
+      }
+    ]
+  },
+  "toxicity": {
+    "score": 68,
+    "verdict": "acceptable",
+    "strictness_tier": "moderate",
+    "cap_applied": null,
+    "nova_group": 4,
+    "deductions": [
+      {
+        "id": "nova_4",
+        "label": {
+          "en": "Ultra-Processed Food (NOVA 4)",
+          "ar": "غذاء فائق المعالجة (NOVA 4)"
+        },
+        "severity": "moderate",
+        "points": -12,
+        "reason": {
+          "en": "Contains industrial emulsifier and synthetic flavoring markers.",
+          "ar": "يحتوي على مستحلب صناعي ومنكّهات صناعية."
+        },
+        "source": "Open Food Facts NOVA Classification",
+        "source_url": "https://world.openfoodfacts.org/nova"
+      },
+      {
+        "id": "high_added_sugar",
+        "label": {
+          "en": "Excess Added Sugar (>15g/100g)",
+          "ar": "سكر مضاف مرتفع (أكثر من 15 غ/100 غ)"
+        },
+        "severity": "moderate",
+        "points": -15,
+        "reason": {
+          "en": "Sugar is the primary ingredient by weight (56g/100g).",
+          "ar": "السكر هو المكوّن الأول وزناً بنسبة 56 غ لكل 100 غ."
+        },
+        "source": "PureScan Nutrition Red-Flag Rubric",
+        "source_url": null
+      },
+      {
+        "id": "synthetic_vanillin",
+        "label": {
+          "en": "Synthetic Flavoring (Vanillin)",
+          "ar": "منكّه صناعي (فانيلين)"
+        },
+        "severity": "low",
+        "points": -5,
+        "reason": {
+          "en": "Penalized under Moderate/Strict tiers as a non-whole flavoring additive.",
+          "ar": "يُخصم ضمن مستوى التشدد المتوسط والصارم كمادة منكّهة غير طبيعية."
+        },
+        "source": "PureScan Strictness Rubric (Moderate)",
+        "source_url": null
+      }
+    ],
+    "greenwashing_flags": []
+  },
+  "nutrition": {
+    "serving_size_g": 15,
+    "serving_label": {
+      "en": "1 tbsp (15g)",
+      "ar": "ملعقة كبيرة واحدة (15 غ)"
+    },
+    "nutriscore_grade": "e",
+    "per_100g": {
+      "calories_kcal": 539,
+      "protein_g": 6.3,
+      "carbs_g": 57.5,
+      "sugars_g": 56.3,
+      "added_sugars_g": 50.0,
+      "fiber_g": 3.4,
+      "fat_g": 30.9,
+      "saturated_fat_g": 10.6,
+      "trans_fat_g": 0.0,
+      "sodium_mg": 43
+    },
+    "per_serving": {
+      "calories_kcal": 81,
+      "protein_g": 0.9,
+      "carbs_g": 8.6,
+      "sugars_g": 8.4,
+      "added_sugars_g": 7.5,
+      "fiber_g": 0.5,
+      "fat_g": 4.6,
+      "saturated_fat_g": 1.6,
+      "trans_fat_g": 0.0,
+      "sodium_mg": 6.5
+    },
+    "daily_value_pct": {
+      "calories": 4.1,
+      "protein": 1.8,
+      "carbs": 3.1,
+      "fat": 5.9,
+      "saturated_fat": 8.0,
+      "fiber": 1.8,
+      "sodium": 0.3
+    }
+  },
+  "verification": {
+    "confidence_score": 95,
+    "confidence_tier": "high",
+    "conflict_detected": false,
+    "primary_source_of_truth": "merged_verified",
+    "ingredient_overlap_ratio": 0.96,
+    "macro_calorie_check": {
+      "status": "passed",
+      "reported_kcal": 539,
+      "calculated_kcal": 533.3,
+      "delta_pct": 1.06
+    },
+    "conflicts": [],
+    "provenance": [
+      {
+        "source": "open_food_facts_v2",
+        "record_id": "3017620422003",
+        "revision": 42,
+        "retrieved_at": "2026-12-31T10:04:58Z"
+      },
+      {
+        "source": "live_label_ocr",
+        "record_id": "ocr_frame_01",
+        "revision": null,
+        "retrieved_at": "2026-12-31T10:04:59Z"
+      }
+    ]
+  },
+  "summary": {
+    "headline": {
+      "en": "Clean glass packaging and no banned toxins, but high added sugar and NOVA 4 processing.",
+      "ar": "تغليف زجاجي آمن وخالٍ من السموم المحظورة، لكنه مرتفع بالسكر المضاف ومصنّف NOVA 4."
+    },
+    "cleaner_alternative_tip": {
+      "en": "Look for a 100% roasted hazelnut & cocoa spread sweetened with dates or low unrefined sugar and zero palm oil.",
+      "ar": "ابحث عن كريمة بندق وكاكاو طبيعية 100% محلاة بالتمر أو بسكر قليل وبدون زيت نخيل."
+    }
+  }
+}
