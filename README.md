@@ -1,12 +1,12 @@
 # PureScan Engine
 
-[[https://img.shields.io/badge/Live_Demo-Open-0C7A5B]](https://fadalexander09-lang.github.io/purescan-engine/)
-[[https://img.shields.io/github/actions/workflow/status/fadalexander09-lang/purescan-engine/ci.yml?branch=main&label=CI]](https://github.com/fadalexander09-lang/purescan-engine/actions/workflows/ci.yml)
-[[https://img.shields.io/badge/License-MIT-blue]](LICENSE)
-[[https://img.shields.io/badge/Tests-57_passing-0C7A5B]](.github/workflows/ci.yml)
-[[https://img.shields.io/badge/JSON_Schema-Draft_2020--12-475569]](skills/purescan-engine/assets/result-schema.json)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-Open-0C7A5B)](https://fadalexander09-lang.github.io/purescan-engine/)
+[![CI](https://img.shields.io/github/actions/workflow/status/fadalexander09-lang/purescan-engine/ci.yml?branch=main&label=CI)](https://github.com/fadalexander09-lang/purescan-engine/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-57_passing-0C7A5B)](.github/workflows/ci.yml)
+[![JSON Schema](https://img.shields.io/badge/JSON_Schema-Draft_2020--12-475569)](skills/purescan-engine/assets/result-schema.json)
 
-[[docs/demo.gif]](https://fadalexander09-lang.github.io/purescan-engine/)
+[![PureScan flags E171, compares three scoring tiers and switches to Arabic](docs/demo.gif)](https://fadalexander09-lang.github.io/purescan-engine/)
 
 **[Try the live demo in your browser](https://fadalexander09-lang.github.io/purescan-engine/)**
 
