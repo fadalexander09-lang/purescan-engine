@@ -1,101 +1,62 @@
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NextResponse } from 'next/server';
-import {
-  loadRulepacksFromDir,
-  type ProductCategory,
-  type StrictnessTier,
-} from '@purescan/core';
+import { loadRulepacksFromDir } from '@purescan/core';
 import { PureScanConnectorHub } from '@purescan/connectors';
 import { PureScanInputRouter } from '@purescan/inputs';
+import { InvalidScan, parseScan } from './request';
 
-/**
- * Vercel React Best Practices:
- * - `server-hoist-static-io`: Load & index regulatory rulepacks once at module level (0ms per request).
- * - `async-cheap-condition-before-await`: Validate request fields synchronously before network calls.
- */
-const RULEPACKS_DIR = resolve(process.cwd(), '../../data/rulepacks');
-const rulepackIndex = loadRulepacksFromDir(RULEPACKS_DIR);
+export const runtime = 'nodejs';
+
+// Resolve once for Next's template cwd, standalone server or repository-root runner.
+const directory = ['../../data/rulepacks', 'data/rulepacks']
+  .map(path => resolve(process.cwd(), path))
+  .find(path => existsSync(resolve(path, 'food-hazards.json')));
+if (!directory) throw new Error('Missing PureScan rulepack directory.');
+const rulepackIndex = loadRulepacksFromDir(directory);
+const project = 'https://github.com/fadalexander09-lang/purescan-engine';
+const contact = process.env.PURESCAN_CONTACT_EMAIL?.trim() || project;
+const userAgent = process.env.PURESCAN_USER_AGENT?.trim() || 'PureScanEngine/1.0.0 (' + contact + ')';
 
 const hub = new PureScanConnectorHub({
   openFacts: {
-    appName: process.env['PURESCAN_APP_NAME'] ?? 'PureScanPWA',
-    contactEmail: process.env['PURESCAN_CONTACT_EMAIL'] ?? 'dev@purescan.local',
+    appName: 'PureScanEngine',
+    contactEmail: contact,
+    fetchImpl: (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set('User-Agent', userAgent);
+      return fetch(url, { ...init, headers, cache: 'no-store' });
+    },
   },
-  usda: { apiKey: process.env['USDA_FDC_API_KEY'] },
-  epaCompTox: { apiKey: process.env['EPA_CTX_API_KEY'] },
 });
+const router = new PureScanInputRouter({ enabledInputs: ['barcode', 'text-search'], hub, rulepackIndex });
 
-const router = new PureScanInputRouter({
-  enabledInputs: ['barcode', 'label-vision', 'meal-vision', 'text-search'],
-  hub,
-  rulepackIndex,
-});
+// Per-process backstop for outbound traffic. Apply per-client quotas at the trusted ingress.
+let resetAt = 0;
+let requests = 0;
 
-interface ScanApiBody {
-  mode: 'barcode' | 'text-search';
-  barcode?: string;
-  ingredientsText?: string;
-  productNameEn?: string;
-  productNameAr?: string;
-  category?: ProductCategory;
-  strictnessTier?: StrictnessTier;
-}
-
-export async function POST(request: Request): Promise<NextResponse> {
-  let body: ScanApiBody;
+export async function POST(request: Request) {
   try {
-    body = (await request.json()) as ScanApiBody;
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
-  }
-
-  const strictnessTier: StrictnessTier = body.strictnessTier ?? 'moderate';
-  const category: ProductCategory = body.category ?? 'food';
-  const scanId = `pwa_${Date.now()}`;
-
-  try {
-    if (body.mode === 'barcode') {
-      if (!body.barcode?.trim()) {
-        return NextResponse.json({ error: 'Barcode is required.' }, { status: 400 });
+    const payload = await parseScan(request);
+    if (payload.mode === 'barcode') {
+      const now = Date.now();
+      if (now >= resetAt) {
+        resetAt = now + 60000;
+        requests = 0;
       }
-      const barcodeCategory = category === 'cosmetics' ? 'cosmetics' : 'food';
-      const result = await router.handle({
-        mode: 'barcode',
-        scanId,
-        barcode: body.barcode.trim(),
-        category: barcodeCategory,
-        strictnessTier,
-      });
-      if (!result) {
-        return NextResponse.json(
-          { error: 'Product not found in database. Capture the back label instead.' },
-          { status: 404 }
-        );
+      if (++requests > 60) {
+        return NextResponse.json({ error: 'Try again later.' }, {
+          status: 429, headers: { 'Retry-After': String(Math.ceil((resetAt - now) / 1000)) },
+        });
       }
-      return NextResponse.json(result, { status: 200 });
     }
-
-    if (body.mode === 'text-search') {
-      if (!body.ingredientsText?.trim()) {
-        return NextResponse.json({ error: 'Ingredients text is required.' }, { status: 400 });
-      }
-      const result = await router.handle({
-        mode: 'text-search',
-        scanId,
-        category,
-        strictnessTier,
-        productName: {
-          en: body.productNameEn?.trim() || 'Scanned Ingredients',
-          ar: body.productNameAr?.trim() || 'مكونات ممسوحة',
-        },
-        ingredientsText: body.ingredientsText,
-      });
-      return NextResponse.json(result, { status: 200 });
+    const result = await router.handle(payload);
+    if (!result) return NextResponse.json({ error: 'Product unavailable.' }, { status: 404 });
+    return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if (error instanceof InvalidScan) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
-
-    return NextResponse.json({ error: 'Unsupported scan mode.' }, { status: 400 });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Scan failed';
-    return NextResponse.json({ error: message }, { status: 422 });
+    return NextResponse.json({ error: 'Unable to complete the scan.' }, { status: 500 });
   }
 }

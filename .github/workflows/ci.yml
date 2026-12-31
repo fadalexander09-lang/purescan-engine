@@ -41,3 +41,41 @@ jobs:
 
       - name: Run CLI Showcase Demo
         run: npm run demo
+
+  templates-verify:
+    needs: build-and-test
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            templates/pwa-nextjs/package-lock.json
+            templates/mobile-expo/package-lock.json
+
+      - name: Build local packages for both standalone installs
+        run: |
+          npm ci
+          npm run build
+
+      - name: Verify Next.js production build
+        working-directory: templates/pwa-nextjs
+        run: |
+          npm install
+          npm run typecheck
+          npm run build
+          npm run test:production
+
+      - name: Verify Expo SDK 53
+        working-directory: templates/mobile-expo
+        run: |
+          npm install
+          npm run typecheck
+          npx expo install --check
+          npx expo export --platform android --platform ios --max-workers 2

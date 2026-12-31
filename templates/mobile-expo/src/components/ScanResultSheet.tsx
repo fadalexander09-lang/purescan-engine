@@ -1,8 +1,10 @@
 import { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { riskLabels } from '../../../shared/scan';
 import { FlashList } from '@shopify/flash-list';
 import type { DeductionItem, UnifiedScanResult } from '@purescan/core';
 import {
+  conflictBanner,
   formatNutrientValue,
   pickText,
   UI_LABELS,
@@ -43,7 +45,7 @@ interface ScanResultSheetProps {
 }
 
 export function ScanResultSheet({ result, locale }: ScanResultSheetProps) {
-  const [nutritionView, setNutritionView] = useState<'per_serving' | 'per_100g'>('per_serving');
+  const [nutritionView, setNutritionView] = useState<'per_serving' | 'per_100g'>(result.nutrition?.serving_size_g ? 'per_serving' : 'per_100g');
 
   const renderDeduction = useCallback(
     ({ item }: { item: DeductionItem }) => <DeductionCard item={item} locale={locale} />,
@@ -58,12 +60,12 @@ export function ScanResultSheet({ result, locale }: ScanResultSheetProps) {
       : result.nutrition.per_100g
     : null;
 
-  return (
-    <View style={styles.container}>
+  const header = (
+    <View style={styles.header}>
       {result.verification.conflict_detected ? (
         <View style={styles.conflictBanner}>
           <Text style={styles.conflictText}>
-            {pickText(UI_LABELS.banners.conflictDetected, locale)}
+            {conflictBanner(result.verification, locale)}
           </Text>
         </View>
       ) : null}
@@ -77,6 +79,17 @@ export function ScanResultSheet({ result, locale }: ScanResultSheetProps) {
         </View>
         <Text style={styles.scoreValue}>{`${result.toxicity.score}/100`}</Text>
       </View>
+
+      <Text style={styles.explanation}>{pickText(result.summary.headline, locale)}</Text>
+      {result.product.ingredients_normalized?.length ? (
+        <View style={styles.badges}>
+          {result.product.ingredients_normalized.map((ingredient, i) => (
+            <Text key={ingredient.canonical_id + i} style={[styles.badge, styles[ingredient.risk_level]]}>
+              {pickText(ingredient.name, locale)} · {pickText(riskLabels[ingredient.risk_level], locale)}
+            </Text>
+          ))}
+        </View>
+      ) : null}
 
       {nutrients ? (
         <View style={styles.nutritionBox}>
@@ -128,22 +141,35 @@ export function ScanResultSheet({ result, locale }: ScanResultSheetProps) {
         </View>
       ) : null}
 
-      {result.toxicity.deductions.length > 0 ? (
-        <View style={styles.listWrapper}>
-          <FlashList
-            data={result.toxicity.deductions}
-            renderItem={renderDeduction}
-            keyExtractor={keyExtractor}
-            estimatedItemSize={76}
-          />
-        </View>
-      ) : null}
+    </View>
+  );
+
+  return (
+    <View style={styles.container}>
+      <FlashList
+        data={result.toxicity.deductions}
+        extraData={locale}
+        ListHeaderComponent={header}
+        renderItem={renderDeduction}
+        keyExtractor={keyExtractor}
+        estimatedItemSize={100}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, gap: 12 },
+  container: { flex: 1 },
+  header: { gap: 12, paddingBottom: 12 },
+  explanation: { fontSize: 13, color: '#d4d4d8' },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  badge: { fontSize: 12, backgroundColor: '#27272a', padding: 8, borderRadius: 8 },
+  safe: { color: '#34d399' },
+  low: { color: '#bef264' },
+  moderate: { color: '#fcd34d' },
+  high: { color: '#fb923c' },
+  critical: { color: '#fb7185' },
+  unknown: { color: '#e4e4e7' },
   conflictBanner: {
     backgroundColor: '#451a03',
     borderColor: '#f59e0b',
@@ -165,7 +191,7 @@ const styles = StyleSheet.create({
   verdictSubtitle: { color: '#a1a1aa', fontSize: 13, marginTop: 4 },
   scoreValue: { color: '#34d399', fontSize: 24, fontWeight: '800' },
   nutritionBox: { backgroundColor: '#18181b', borderRadius: 16, padding: 16, gap: 8 },
-  nutritionTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  nutritionTopRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { color: '#f4f4f5', fontSize: 15, fontWeight: '600' },
   toggleRow: { flexDirection: 'row', gap: 6 },
   toggleBtn: { backgroundColor: '#27272a', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 },
@@ -174,7 +200,6 @@ const styles = StyleSheet.create({
   macroRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   macroLabel: { color: '#a1a1aa', fontSize: 13 },
   macroVal: { color: '#f4f4f5', fontSize: 13, fontWeight: '600' },
-  listWrapper: { flex: 1, minHeight: 160 },
   deductionCard: {
     flexDirection: 'row',
     justifyContent: 'space-between',

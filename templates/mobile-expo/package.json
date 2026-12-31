@@ -1,6 +1,6 @@
 {
   "name": "@purescan/mobile-expo",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "private": true,
   "description": "English-first Expo / React Native (Android & iOS) starter template with Arabic RTL support powered by PureScan Engine",
   "main": "expo/AppEntry.js",
@@ -11,18 +11,19 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@purescan/core": "0.2.0",
-    "@purescan/i18n": "0.4.0",
-    "@shopify/flash-list": "^1.7.3",
+    "@purescan/core": "file:../../packages/core",
+    "@purescan/i18n": "file:../../packages/i18n",
+    "@shopify/flash-list": "1.7.6",
     "expo": "~53.0.0",
     "expo-camera": "~16.1.0",
-    "expo-image": "~2.1.0",
+    "expo-image": "~2.4.0",
     "react": "19.0.0",
-    "react-native": "0.79.0",
-    "react-native-safe-area-context": "^5.3.0"
+    "react-native": "0.79.6",
+    "react-native-safe-area-context": "5.4.0"
   },
   "devDependencies": {
     "@types/react": "~19.0.0",
-    "typescript": "^5.7.3"
+    "typescript": "~5.8.3",
+    "@types/node": "^22.10.2"
   }
 }

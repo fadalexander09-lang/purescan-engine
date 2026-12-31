@@ -1,5 +1,5 @@
 # Dependencies
-node_modules/
+**/node_modules/
 .pnpm-store/
 __pycache__/
 *.py[cod]
@@ -14,11 +14,11 @@ venv/
 *.key
 
 # Build outputs
-dist/
+**/dist/
 build/
-.next/
+**/.next/
 out/
-.expo/
+**/.expo/
 *.tsbuildinfo
 
 # Local caches & generated binary data
@@ -35,3 +35,4 @@ Thumbs.db
 .idea/
 .vscode/*.log
 *.swp
+next-env.d.ts

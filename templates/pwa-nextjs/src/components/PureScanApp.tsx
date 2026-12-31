@@ -1,9 +1,11 @@
 'use client';
 
-import { memo, useState, useTransition } from 'react';
+import { memo, useState, useRef, useEffect } from 'react';
+import { isScanResult, riskLabels } from '../../../shared/scan';
 import dynamic from 'next/dynamic';
 import type { DeductionItem, StrictnessTier, UnifiedScanResult } from '@purescan/core';
 import {
+  conflictBanner,
   formatNutrientValue,
   getDirection,
   pickText,
@@ -37,6 +39,11 @@ const DeductionRow = memo(function DeductionRow({
   );
 });
 
+const riskColors = {
+  safe: 'text-emerald-400', low: 'text-lime-300', moderate: 'text-amber-300',
+  high: 'text-orange-400', critical: 'text-rose-400', unknown: 'text-zinc-300',
+};
+
 export default function PureScanApp() {
   // English-first default with one-tap Arabic RTL toggle
   const [locale, setLocale] = useState<SupportedLocale>('en');
@@ -45,36 +52,57 @@ export default function PureScanApp() {
   const [nutritionView, setNutritionView] = useState<'per_100g' | 'per_serving'>('per_serving');
   const [showCamera, setShowCamera] = useState(false);
   const [result, setResult] = useState<UnifiedScanResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
+  const [error, setError] = useState<number | null>(null);
+  const [isPending, setPending] = useState(false);
+  const sequence = useRef(0);
+  const active = useRef<AbortController | null>(null);
   const dir = getDirection(locale);
 
-  const runBarcodeScan = (code: string) => {
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = dir;
+  }, [locale, dir]);
+
+  useEffect(() => () => active.current?.abort(), []);
+
+  const resetScan = () => {
+    sequence.current++;
+    active.current?.abort();
+    setPending(false);
     setError(null);
-    startTransition(async () => {
-      try {
-        const resp = await fetch('/api/scan', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'barcode',
-            barcode: code,
-            category: 'food',
-            strictnessTier: tier,
-          }),
-        });
-        const data = (await resp.json()) as UnifiedScanResult & { error?: string };
-        if (!resp.ok) {
-          setError(data.error ?? 'Scan failed');
-          setResult(null);
-          return;
-        }
+    setResult(null);
+  };
+
+  const runBarcodeScan = async (code: string) => {
+    resetScan();
+    const id = sequence.current;
+    const controller = new AbortController();
+    active.current = controller;
+    setPending(true);
+    try {
+      const response = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({ mode: 'barcode', barcode: code, category: 'food', strictnessTier: tier }),
+      });
+      if (!response.ok) throw response.status;
+      const data: unknown = await response.json();
+      if (!isScanResult(data)) throw new Error('Unexpected result');
+      if (sequence.current === id && !controller.signal.aborted) {
+        setNutritionView(data.nutrition?.serving_size_g ? 'per_serving' : 'per_100g');
         setResult(data);
-      } catch {
-        setError(locale === 'en' ? 'Network error while scanning.' : 'خطأ في الشبكة أثناء الفحص.');
       }
-    });
+    } catch (reason) {
+      if (sequence.current === id && !controller.signal.aborted) {
+        setError(typeof reason === 'number' ? reason : 500);
+      }
+    } finally {
+      if (sequence.current === id && !controller.signal.aborted) {
+        active.current = null;
+        setPending(false);
+      }
+    }
   };
 
   const activeNutrients =
@@ -110,7 +138,7 @@ export default function PureScanApp() {
             <button
               key={t}
               type="button"
-              onClick={() => setTier(t)}
+              onClick={() => { resetScan(); setTier(t); }}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 tier === t
                   ? 'bg-emerald-500 text-zinc-950'
@@ -126,7 +154,10 @@ export default function PureScanApp() {
           <input
             type="text"
             value={barcode}
-            onChange={(e) => setBarcode(e.target.value)}
+            dir="ltr"
+            inputMode="numeric"
+            maxLength={64}
+            onChange={(e) => { resetScan(); setBarcode(e.target.value); }}
             placeholder={locale === 'en' ? 'Enter EAN/UPC barcode...' : 'أدخل رقم الباركود...'}
             className="flex-1 rounded-xl border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500"
           />
@@ -167,7 +198,11 @@ export default function PureScanApp() {
 
         {error ? (
           <div className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-200">
-            {error}
+            {error === 422
+              ? (locale === 'en' ? 'Check the barcode digits.' : 'تحقق من أرقام الباركود.')
+              : error === 404
+                ? (locale === 'en' ? 'Product unavailable.' : 'المنتج غير متوفر.')
+                : (locale === 'en' ? 'Scan failed. Try again later.' : 'تعذر الفحص. حاول لاحقاً.')}
           </div>
         ) : null}
       </section>
@@ -176,7 +211,7 @@ export default function PureScanApp() {
         <section className="mt-6 space-y-5">
           {result.verification.conflict_detected ? (
             <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200">
-              {pickText(UI_LABELS.banners.conflictDetected, locale)}
+              {conflictBanner(result.verification, locale)}
             </div>
           ) : null}
 
@@ -196,6 +231,18 @@ export default function PureScanApp() {
               <span className="text-sm text-zinc-500"> / 100</span>
             </div>
           </div>
+
+          <p className="text-sm text-zinc-300">{pickText(result.summary.headline, locale)}</p>
+          {result.product.ingredients_normalized?.length ? (
+            <ul className="flex flex-wrap gap-2 text-sm">
+              {result.product.ingredients_normalized.map((item, i) => (
+                <li key={item.canonical_id + i} className="rounded-lg bg-zinc-900 px-3 py-2">
+                  <bdi>{pickText(item.name, locale)}</bdi>{' '}
+                  <span className={riskColors[item.risk_level]}>{pickText(riskLabels[item.risk_level], locale)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           {result.toxicity.deductions.length > 0 ? (
             <ul className="space-y-2">

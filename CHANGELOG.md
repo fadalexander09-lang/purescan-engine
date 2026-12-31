@@ -4,6 +4,10 @@ All notable changes to `purescan-engine` are documented in this file.
 
 ## [1.0.0] - 2026-12-31
 
+### Hardened
+- Phase 2A preserves unknown ingredients and missing nutrients, protects verified hazards from unreadable labels, and bounds connector traffic. The 57 tests include Draft 2020-12 validation of serialized scan results.
+- Phase 2B adds standalone local package installs, English-first risk badges, optional Arabic RTL, and request cancellation. CI checks the Next.js 15 production server and Expo SDK 53 Android and iOS bundle exports.
+
 ### Added
 - **Developer Skill (`skills/purescan-engine/`):** Open Agent Skills standard `SKILL.md` + 4 technical references (`scoring-rubric.md`, `api-contracts.md`, `verification-layer.md`, `arabic-rtl-guide.md`) + Draft 2020-12 `result-schema.json`.
 - **Core Engine (`@purescan/core`):** Deterministic 0-100 toxicity & safety engine across 3 strictness tiers (`standard`, `moderate`, `strict`), hard caps, leave-on cosmetics `1.2x` multiplier, packaging heat/acid/fat `1.5x` multiplier, greenwashing detector, and Atwater macro-calorie nutrition engine.

@@ -17,3 +17,17 @@ cd templates/pwa-nextjs
 npm install
 npm run dev
 ```
+
+## Production
+
+Run `npm run typecheck`, `npm run build` and `npm run test:production` from this directory.
+The smoke test starts a temporary loopback server and uses local text scans.
+Deploy the entire `.next/standalone` directory, including the traced rulepacks.
+Start it with `node templates/pwa-nextjs/server.js` from the deployment root.
+For a local production run, use `npm start` in this template.
+
+Set `PURESCAN_USER_AGENT` to your app identifier and contact information on the server.
+The default identifies PureScan Engine and links to the project. Keep API keys server-side.
+The scan endpoint accepts JSON up to 64 KiB for `barcode` and `text-search`.
+Configure per-client quotas at the ingress. The server also limits barcode lookups to
+60 per minute per process. Camera capture remains a lazy-loaded demo.
