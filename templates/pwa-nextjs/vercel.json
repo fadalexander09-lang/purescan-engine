@@ -1,0 +1,5 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && npm ci && npm run build && cd templates/pwa-nextjs && npm ci",
+  "buildCommand": "npm run build"
+}

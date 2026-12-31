@@ -21,7 +21,7 @@ npm run dev
 ## Production
 
 Run `npm run typecheck`, `npm run build` and `npm run test:production` from this directory.
-The smoke test starts a temporary loopback server and uses local text scans.
+The smoke test starts a temporary loopback server and checks sample audits, traced rulepacks and local text scans.
 Deploy the entire `.next/standalone` directory, including the traced rulepacks.
 Start it with `node templates/pwa-nextjs/server.js` from the deployment root.
 For a local production run, use `npm start` in this template.
@@ -30,4 +30,18 @@ Set `PURESCAN_USER_AGENT` to your app identifier and contact information on the 
 The default identifies PureScan Engine and links to the project. Keep API keys server-side.
 The scan endpoint accepts JSON up to 64 KiB for `barcode` and `text-search`.
 Configure per-client quotas at the ingress. The server also limits barcode lookups to
-60 per minute per process. Camera capture remains a lazy-loaded demo.
+60 per minute per process. Camera capture loads on demand.
+
+## Deploy on Vercel
+
+Import the full repository and choose `templates/pwa-nextjs` as the Root Directory.
+Keep Vercel’s default access to files outside that directory enabled. The checked-in
+`vercel.json` builds the five local packages before installing the PWA. Next traces
+the four JSON rulepacks into the scan function. No API keys are needed for samples.
+
+The workbench posts `{ "mode": "demo", "sample": "wafer", "strictnessTier": "moderate" }`
+to the scan endpoint. The wafer uses the CLI database and OCR example. The spread uses
+the sample result’s nutrition and NOVA group. The oil uses generic olive oil nutrition
+from USDA SR Legacy 04053. These examples exercise the verifier with local inputs.
+Scores cover matched rules only. Camera scanning requires HTTPS or localhost, camera
+permission and a browser with BarcodeDetector support.

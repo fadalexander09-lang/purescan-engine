@@ -1,47 +1,74 @@
 'use client';
 
-/**
- * Lazy-loaded camera barcode / label capture stub (`bundle-dynamic-imports`).
- * Plug in `html5-qrcode`, `@zxing/browser`, or native BarcodeDetector API here
- * without inflating the initial PWA bundle.
- */
-interface CameraScannerLazyProps {
-  locale: 'en' | 'ar';
-  onDetected: (barcode: string) => void;
-  onClose: () => void;
-}
+import { useEffect, useRef, useState } from 'react';
+
+type Detector = new () => { detect(video: HTMLVideoElement): Promise<{ rawValue: string }[]> };
 
 export default function CameraScannerLazy({
   locale,
   onDetected,
-  onClose,
-}: CameraScannerLazyProps) {
-  return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5 text-start">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-base font-semibold text-zinc-100">
-          {locale === 'en' ? 'Camera Barcode Scanner' : 'ماسح الباركود بالكاميرا'}
-        </h3>
-        <button
-          type="button"
-          onClick={onClose}
-          className="rounded-lg px-3 py-1 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
-        >
-          {locale === 'en' ? 'Close' : 'إغلاق'}
-        </button>
-      </div>
-      <p className="mt-2 text-sm text-zinc-400">
-        {locale === 'en'
-          ? 'Connect BarcodeDetector API or @zxing/browser here. Use the demo button below to simulate a scan.'
-          : 'اربط واجهة BarcodeDetector أو @zxing/browser هنا. استخدم الزر أدناه لمحاكاة مسح باركود.'}
-      </p>
-      <button
-        type="button"
-        onClick={() => onDetected('3017620422003')}
-        className="mt-4 rounded-xl bg-emerald-500 px-4 py-2 text-sm font-medium text-zinc-950 hover:bg-emerald-400"
-      >
-        {locale === 'en' ? 'Simulate Barcode (3017620422003)' : 'محاكاة باركود (3017620422003)'}
-      </button>
-    </div>
+}: {
+  locale: 'en' | 'ar';
+  onDetected: (value: string) => void;
+}) {
+  const video = useRef<HTMLVideoElement>(null);
+  const notify = useRef(onDetected);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    notify.current = onDetected;
+  }, [onDetected]);
+  useEffect(() => {
+    let closed = false;
+    let stream: MediaStream | undefined;
+    let timer: number | undefined;
+    const stop = () => stream?.getTracks().forEach((track) => track.stop());
+    async function start() {
+      try {
+        const BarcodeDetector = (window as Window & { BarcodeDetector?: Detector }).BarcodeDetector;
+        if (!BarcodeDetector) throw new Error();
+        const detector = new BarcodeDetector();
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        if (closed || !video.current) return stop();
+        video.current.srcObject = stream;
+        await video.current.play();
+        async function read() {
+          if (closed || !video.current) return;
+          try {
+            const codes = await detector.detect(video.current);
+            if (closed) return;
+            const code = codes.find((c) => /^([0-9]{8}|[0-9]{12,14})$/.test(c.rawValue));
+            if (code) return notify.current(code.rawValue);
+            timer = window.setTimeout(read, 250);
+          } catch {
+            stop();
+            if (!closed) setUnavailable(true);
+          }
+        }
+        void read();
+      } catch {
+        stop();
+        if (!closed) setUnavailable(true);
+      }
+    }
+    void start();
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+      stop();
+    };
+  }, []);
+  return unavailable ? (
+    <p role="status">
+      {locale === 'en'
+        ? 'Camera scanning unavailable. Enter the barcode instead.'
+        : 'المسح غير متاح. أدخل الباركود يدويًا.'}
+    </p>
+  ) : (
+    <video
+      ref={video}
+      muted
+      playsInline
+      aria-label={locale === 'en' ? 'Barcode preview' : 'معاينة الباركود'}
+    />
   );
 }

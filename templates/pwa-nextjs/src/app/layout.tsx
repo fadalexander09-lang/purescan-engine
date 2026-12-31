@@ -1,18 +1,28 @@
 import './globals.css';
 import type { Metadata } from 'next';
+import { IBM_Plex_Mono, IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from 'next/font/google';
 import type { ReactNode } from 'react';
 
+const sans = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--jakarta' });
+const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['500', '600'], variable: '--plex' });
+const arabic = IBM_Plex_Sans_Arabic({
+  subsets: ['arabic'],
+  weight: ['400', '600', '700'],
+  variable: '--arabic',
+  preload: false,
+});
+
 export const metadata: Metadata = {
-  title: 'PureScan Engine — Ingredient Safety & Nutrition PWA',
+  title: 'PureScan — Ingredient audit workbench',
   description:
-    'Open-source 0-100 toxicity auditing & verified calorie/nutrition scanner (English + Arabic RTL).',
+    'Compare label and database ingredients, review safety deductions and inspect nutrition facts.',
   manifest: '/manifest.webmanifest',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" dir="ltr">
-      <body className="min-h-screen bg-zinc-950 text-zinc-100 antialiased">{children}</body>
+      <body className={[sans.variable, mono.variable, arabic.variable].join(' ')}>{children}</body>
     </html>
   );
 }

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 80">
+<defs>
+<linearGradient id="oil"><stop stop-color="#1a3519"/><stop offset=".25" stop-color="#72811c"/><stop offset=".44" stop-color="#465b0d"/><stop offset="1" stop-color="#162913"/></linearGradient>
+</defs>
+<ellipse cx="45" cy="72" rx="28" ry="4" fill="#324312" opacity=".14"/>
+<path d="M36 9H48V23Q58 28 57 33V69Q57 76 27 72V33Q27 28 36 23Z" fill="url(#oil)"/>
+<rect x="35" y="3" width="14" height="10" rx="2" fill="#cc922e"/>
+<path d="M27 37H57V62H27" fill="#ffe8ac"/>
+<path d="M42 42Q31 56 42 56Q53 56 42 42" fill="#70802e"/>
+<path d="M32 30V68" opacity=".3" stroke="white" stroke-width="3"/>
+<path d="M53 68Q53 46 78 39Q66 60 53 68M62 63Q67 51 84 54Q75 63 62 63" fill="#44714b"/>
+<ellipse cx="63" cy="68" rx="10" ry="7" fill="#78871c" transform="rotate(-18 63 68)"/>
+<ellipse cx="56" cy="64" rx="7" ry="10" fill="#424a16" transform="rotate(-30 56 64)"/>
+</svg>

@@ -1,3 +1,4 @@
+import { auditSample } from './samples';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NextResponse } from 'next/server';
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
         });
       }
     }
-    const result = await router.handle(payload);
+    const result = payload.mode === 'demo' ? auditSample(payload, rulepackIndex) : await router.handle(payload);
     if (!result) return NextResponse.json({ error: 'Product unavailable.' }, { status: 404 });
     return NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {

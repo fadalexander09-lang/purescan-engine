@@ -1,3 +1,4 @@
+import type { DemoRequest } from './samples';
 import { validateGtinChecksum } from '@purescan/connectors';
 import type { ScanInputPayload } from '@purescan/inputs';
 
@@ -54,7 +55,7 @@ function requiredText(value: unknown, limit: number): string {
   return value.trim();
 }
 
-export async function parseScan(request: Request): Promise<ScanInputPayload> {
+export async function parseScan(request: Request): Promise<ScanInputPayload | DemoRequest> {
   if (request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json') {
     throw new InvalidScan(400, 'Expected application/json.');
   }
@@ -66,6 +67,12 @@ export async function parseScan(request: Request): Promise<ScanInputPayload> {
   }
   const common = ['mode', 'category', 'strictnessTier'];
   const scanId = crypto.randomUUID();
+  if (mode === 'demo') {
+    fields(body, ['mode', 'sample', 'strictnessTier']);
+    const { sample } = body;
+    if (sample !== 'wafer' && sample !== 'spread' && sample !== 'oil') throw new InvalidScan(422, 'Invalid sample.');
+    return { mode, sample, scanId, strictnessTier };
+  }
   if (mode === 'barcode') {
     fields(body, [...common, 'barcode']);
     if (category !== 'food' && category !== 'cosmetics') throw new InvalidScan(422, 'Invalid barcode category.');

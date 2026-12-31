@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 80">
+<defs>
+<linearGradient id="jar"><stop stop-color="#30150b"/><stop offset=".25" stop-color="#93542e"/><stop offset=".6" stop-color="#582918"/><stop offset="1" stop-color="#281209"/></linearGradient>
+<linearGradient id="lid"><stop stop-color="#912215"/><stop offset=".3" stop-color="#ff6740"/><stop offset="1" stop-color="#ac2516"/></linearGradient>
+</defs>
+<ellipse cx="45" cy="70" rx="31" ry="5" fill="#552a10" opacity=".13"/>
+<path fill="url(#jar)" d="M25 14H65Q64 21 69 26L67 63Q67 74 45 73Q23 74 23 63L21 26Q26 21 25 14"/>
+<rect x="23" y="7" width="44" height="12" rx="3" fill="url(#lid)"/>
+<path fill="#fff1d0" d="M21 29Q45 32 69 29L68 56Q45 60 22 56Z"/>
+<path d="M30 47Q36 28 46 40T61 37Q60 59 30 47" fill="#743913"/>
+<path d="M28 26V60" opacity=".3" stroke="white" stroke-width="3"/>
+<path d="M63 60Q74 52 81 63Q76 76 63 70Q59 66 63 60" fill="#af5624"/>
+<path d="M63 59Q76 55 81 63Q73 60 65 67" fill="#da9047"/>
+<path d="M60 59Q57 46 79 46Q72 58 60 59" fill="#508126"/>
+</svg>

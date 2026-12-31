@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 80">
+<defs>
+<pattern id="grid" width="5" height="5" patternUnits="userSpaceOnUse"><rect width="5" height="5" fill="#ecc27f"/><path d="M0 5V0H5" stroke="#b67027" fill="none"/><path d="M5 0V5H0" stroke="#ffeba8" fill="none"/></pattern>
+<g id="bar" stroke-linejoin="round">
+<path fill="#ae6322" d="M6 38L55 18L83 33V48L34 69L6 53Z"/>
+<path stroke="#ffe3a2" stroke-width="3" d="M7 42L34 57L82 37M7 48L34 63L82 43" fill="none"/>
+<path fill="#773909" opacity=".28" d="M6 38L34 53V69L6 53Z"/>
+<rect width="50" height="30" transform="matrix(.98 -.4 .93 .5 6 38)" fill="url(#grid)" stroke="#da984c"/>
+</g>
+</defs>
+<ellipse cx="45" cy="63" rx="37" ry="8" fill="#683e12" opacity=".11"/>
+<use href="#bar" transform="rotate(6 45 44) translate(0 4)"/>
+<use href="#bar" transform="rotate(-6 45 44) translate(2 -10)"/>
+</svg>

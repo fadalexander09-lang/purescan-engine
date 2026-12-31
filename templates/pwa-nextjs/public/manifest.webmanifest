@@ -4,8 +4,8 @@
   "description": "0-100 toxicity auditing & verified nutrition facts (English + Arabic RTL)",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#10b981",
+  "background_color": "#F7FAF8",
+  "theme_color": "#0C7A5B",
   "lang": "en",
   "dir": "ltr"
 }

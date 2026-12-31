@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
   outputFileTracingRoot: resolve(__dirname, '../..'),
-  outputFileTracingIncludes: { '/api/scan': ['../../data/rulepacks/*.json'] },
+  outputFileTracingIncludes: { '/api/scan': ['../../data/rulepacks/**/*'] },
   transpilePackages: [
     '@purescan/core',
     '@purescan/connectors',
