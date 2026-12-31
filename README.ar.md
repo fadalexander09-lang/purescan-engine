@@ -1,71 +1,37 @@
-# محرك PureScan (`purescan-engine`)
+# محرك PureScan (`purescan-engine`) — الإصدار `v1.0.0`
 
-> **مهارة مطوّرين (Developer Skill) + معمارية انطلاق معيارية (Starter Architecture)** مفتوحة المصدر لبناء تطبيقات **الويب (PWA)** و**الموبايل (Android/iOS)** التي تجمع بين **فحص السمّية وسلامة المكونات (0–100)** و**جدول السعرات والقيمة الغذائية الكامل** — مع طبقة تحقق داخلية تقارن البيانات بالملصق الحي بدلاً من الاعتماد الأعمى على قواعد بيانات قديمة.
+> **مهارة مطوّرين (Developer Skill) + معمارية انطلاق معيارية (Starter Architecture)** مفتوحة المصدر (إنكليزية افتراضياً مع دعم كامل للعربية RTL) لبناء تطبيقات **الويب (PWA)** و**الموبايل (Android/iOS)** التي تجمع بين **فحص السمّية وسلامة المكونات (0–100)** و**جدول السعرات والقيمة الغذائية الكامل** مع طبقة تحقق داخلية.
 
-**[Read the English Documentation →](README.md)**
-
----
-
-## لماذا PureScan Engine؟
-
-معظم تطبيقات الفحص الحالية تقع في إحدى ثلاث مشاكل:
-- تفحص المكونات بدون تتبع حقيقي للسعرات والقيمة الغذائية (أو بدرجات مبهمة لا تفسّر سبب الخصم)، أو
-- تحسب السعرات بدون فحص السمّية الكيميائية أو التغليف أو الأغذية فائقة المعالجة، أو
-- تعتمد عميانياً على قواعد بيانات جماعية قد تكون قديمة أو ناقصة، خصوصاً للمنتجات والملصقات العربية.
-
-**محرك PureScan** يعالج المشاكل الثلاث في معمارية واحدة معيارية:
-1. **محرك مزدوج (دمج Yuka + Calz بدقة أعلى):** تقييم شفاف للسمّية والمكونات من **0 إلى 100** عبر 3 مستويات تشدد (`standard`، `moderate`، `strict`) + جدول سعرات وقيمة غذائية كامل (`kcal`، الماكروز، المغذيات الدقيقة، `%DV`، وتصنيف `NOVA 1–4`).
-2. **طبقة المراجعة الداخلية (Internal Verification Layer):** تقارن سجل قاعدة البيانات مع قراءة صورة الملصق الحيّة (OCR/Vision) أو البحث الحي، وتفحص تناسق السعرات مع الماكروز، وتكشف تغيّر التركيبة (Reformulation)، وتعطي **نسبة ثقة (Confidence Score 0–100%)** مع توثيق مصدر كل معلومة.
-3. **مرونة كاملة للمبرمج:** يختار المبرمج طرق الإدخال (`barcode`، `label-vision`، `meal-vision`، `text-search`) والمنصة (`PWA / Next.js` أو `Mobile / Expo`)، أو يوجّه وكيل البرمجة بالذكاء الاصطناعي إلى `skills/purescan-engine/SKILL.md` لتوليد التطبيق مباشرة.
-4. **دعم أصيل للعربية (RTL) والإنكليزية:** قاموس ثنائي اللغة للمكونات ورموز E-numbers وتصميم جداول غذائية متوافق مع الاتجاه العربي من البداية.
+**[Read the Primary English Documentation →](README.md)**
 
 ---
 
-## المصادر الرسمية والـ APIs (تحديث 2026)
-
-| المصدر | المجال | طريقة التكامل | ملاحظات تقنية |
-| :--- | :--- | :--- | :--- |
-| **Open Food Facts API v2** | باركودات الأغذية، المكونات، NOVA 1–4، Nutri-Score | موصل REST حي | يتطلب `User-Agent` مخصص؛ رخصة ODbL |
-| **Open Beauty Facts API v2** | باركودات التجميل والعناية الشخصية، قوائم INCI | موصل REST حي | يتطلب `User-Agent` مخصص؛ رخصة ODbL |
-| **USDA FoodData Central API** | السعرات والماكروز والمغذيات الدقيقة (+1 مليون غذاء) | موصل REST حي | مفتاح `data.gov` مجاني (1,000 طلب/ساعة)؛ CC0 1.0 |
-| **US EPA CompTox CTX APIs (v1.2)** | السمّية الكيميائية والتعرض وبيانات ToxRefDB v2.1 | موصل REST حي | مفتاح EPA مجاني؛ معرفات `DTXSID` و `CAS RN` |
-| **PubChem PUG REST API** | +110 مليون مركب كيميائي، أرقام CAS/CID والمرادفات | موصل REST حي | مجاني بدون مفتاح؛ حد 5 طلبات/ثانية |
-| **EFSA OpenFoodTox 3.0 (2026)** | 7,880 مادة، 45,682 نتيجة دراسة، 19,452 قيمة مرجعية | حزمة قواعد محلية (ETL) | بيانات Zenodo (`.xlsx` تتحول لفهرس محلي سريع) |
-| **EU SCCS / REACH / IARC / OEKO-TEX & GOTS** | الحظر التنظيمي، المواد عالية الخطورة، ومعايير المنسوجات | حزم قواعد إصدارية | تُحدّث عبر GitHub Actions في `data/rulepacks/` |
+## أبرز المزايا في الإصدار `v1.0.0`
+1. **محرك مزدوج (`@purescan/core`):** تقييم شفاف للسمّية (0–100) بـ 3 مستويات تشدد (`standard`، `moderate`، `strict`) + جدول سعرات وقيمة غذائية كامل (`kcal`، الماكروز، `%DV`، `NOVA 1–4`).
+2. **موصلات APIs رسمية 2026 (`@purescan/connectors`):** Open Food Facts v2، Open Beauty Facts v2، USDA FoodData Central، US EPA CompTox CTX v1.2، PubChem PUG REST، وسكريبت ETL لـ EFSA OpenFoodTox 3.0.
+3. **طبقة المراجعة الداخلية (`@purescan/verifier`):** مقارنة قاعدة البيانات مع الملصق الحي (OCR/Vision)، كشف تغيّر التركيبة، فحص تناسق السعرات (Atwater)، وحساب نسبة الثقة (0–100%).
+4. **مرونة الإدخال والتعريب (`@purescan/inputs` و `@purescan/i18n`):** اختيار المدخلات (`barcode`، `label-vision`، `meal-vision`، `text-search`) مع الإنجليزية كلغة افتراضية والتبديل الفوري للعربية RTL.
+5. **قوالب انطلاق جاهزة:** قالب ويب `templates/pwa-nextjs` وقالب موبايل `templates/mobile-expo` مع أتمتة GitHub Actions CI/CD.
 
 ---
 
-## البدء السريع
-
-### استخدام المشروع كـ Developer Skill مع وكلاء الذكاء الاصطناعي
-وجّه وكيلك البرمجي (Claude Code، Codex، Cursor، Gemini CLI) إلى `skills/purescan-engine/SKILL.md` أو ثبّت المهارة عبر:
-```bash
-npx skills add fadalexander09-lang/purescan-engine@purescan-engine
-```
-
-### تشغيل فحص الجودة المحلي
+## التشغيل السريع
 ```bash
 git clone https://github.com/fadalexander09-lang/purescan-engine.git
 cd purescan-engine
-cp purescan.config.example.ts purescan.config.ts
-./scripts/setup-mcp.sh
-python3 scripts/validate-phase1.py
+npm install
+npm test
+npm run demo
 ```
 
 ---
 
-## خارطة الطريق (6 مراحل)
+## خارطة الطريق (مكتملة `v1.0.0`)
 
-- [x] **المرحلة 0:** تجهيز بيئة التطوير ومهارات React/React Native وحزمة `.mcp.json` واختبار الاتصال الحي بالـ APIs.
-- [x] **المرحلة 1:** التأسيس، التوثيق ثنائي اللغة، مخطط البيانات الموحد `result-schema.json`، والـ Developer Skill الكامل (`SKILL.md` + 4 مراجع تقنية).
-- [ ] **المرحلة 2:** بناء `packages/core` (محرك السمّية + التغذية)، حزم القواعد `data/rulepacks/`، سكريبت تحويل `EFSA OpenFoodTox 3.0`، والاختبارات الآلية.
-- [ ] **المرحلة 3:** بناء `packages/connectors` مع التخزين المؤقت (Caching) وحماية حدود الطلبات.
-- [ ] **المرحلة 4:** بناء `packages/verifier` (طبقة التحقق الداخلية)، محولات الإدخال `packages/inputs`، وقاموس التعريب `packages/i18n`.
-- [ ] **المرحلة 5:** قوالب التطبيقات الجاهزة (`templates/pwa-nextjs` و`templates/mobile-expo`).
-- [ ] **المرحلة 6:** أتمتة GitHub Actions، العرض التوضيحي، وإصدار النسخة `v1.0.0`.
-
----
-
-## إخلاء مسؤولية
-
-محرك PureScan إطار عمل تقني مفتوح المصدر للشفافية الغذائية وفحص المكونات، ولا يُعد استشارة طبية أو قانونية. لحالات الحساسية الشديدة أو القرارات الطبية الغذائية، يُرجى دائماً التحقق من العبوة الفعلية ومراجعة المختصين.
+- [x] **المرحلة 0:** تجهيز المهارات وحزمة `.mcp.json` واختبار الاتصال الحي بالـ APIs.
+- [x] **المرحلة 1:** التأسيس، التوثيق، مخطط `result-schema.json`، والـ Developer Skill الكامل.
+- [x] **المرحلة 2:** `@purescan/core` وحزم القواعد التنظيمية وسكريبت تحويل `EFSA OpenFoodTox 3.0`.
+- [x] **المرحلة 3:** `@purescan/connectors` مع التخزين المؤقت وحماية حدود الطلبات.
+- [x] **المرحلة 4:** `@purescan/verifier` و`@purescan/inputs` و`@purescan/i18n`.
+- [x] **المرحلة 5:** قوالب `templates/pwa-nextjs` و`templates/mobile-expo`.
+- [x] **المرحلة 6:** أتمتة GitHub Actions، العرض التوضيحي `npm run demo`، وإصدار `v1.0.0`.

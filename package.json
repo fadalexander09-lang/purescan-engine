@@ -1,8 +1,8 @@
 {
   "name": "purescan-engine",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Open-source Developer Skill + Modular Starter Architecture for 0-100 toxicity & nutrition scanning apps (Web PWA & Mobile, English + Arabic RTL)",
+  "description": "Open-source Developer Skill + Modular Starter Architecture for 0-100 toxicity & nutrition scanning apps (Web PWA & Mobile, i18n/RTL ready)",
   "license": "MIT",
   "workspaces": [
     "packages/*"
@@ -11,6 +11,7 @@
     "build": "npm run build -w @purescan/core && npm run build -w @purescan/i18n && npm run build -w @purescan/connectors && npm run build -w @purescan/verifier && npm run build -w @purescan/inputs",
     "test": "npm run build && npm run test --workspaces --if-present",
     "typecheck": "npm run build && npm run typecheck --workspaces --if-present",
+    "demo": "npm run build && node scripts/demo-scan.mjs",
     "validate:phase1": "python3 scripts/validate-phase1.py",
     "sync:efsa": "python3 scripts/sync_efsa_oft3.py"
   },

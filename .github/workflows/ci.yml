@@ -1,0 +1,43 @@
+name: PureScan Engine CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Install Python validation dependencies
+        run: pip install jsonschema openpyxl
+
+      - name: Typecheck & Build all workspaces
+        run: npm run typecheck
+
+      - name: Run all unit tests (5 workspaces)
+        run: npm test
+
+      - name: Validate Skill & JSON Schema Draft 2020-12
+        run: python3 scripts/validate-phase1.py
+
+      - name: Run CLI Showcase Demo
+        run: npm run demo
