@@ -1,0 +1,217 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "food-hazards",
+  "updated_at": "2026-12-31",
+  "sources": [
+    "EFSA OpenFoodTox 3.0 (2026)",
+    "EU Food Additives Regulation (EC) No 1333/2008",
+    "US FDA 2024-2026 Additive Revocations",
+    "IARC Monographs"
+  ],
+  "entries": [
+    {
+      "canonical_id": "E171",
+      "cas_rn": "13463-67-7",
+      "e_number": "E171",
+      "pubchem_cid": 26042,
+      "dtxsid": "DTXSID2021365",
+      "category": "food",
+      "severity": "critical",
+      "aliases": ["titanium dioxide", "ti02", "tio2", "ci 77891", "ثاني اكسيد التيتانيوم", "ثاني أكسيد التيتانيوم", "اي 171"],
+      "name": { "en": "Titanium Dioxide (E171)", "ar": "ثاني أكسيد التيتانيوم (E171)" },
+      "reason": {
+        "en": "Banned in EU food since 2022 due to EFSA genotoxicity concerns; IARC Group 2B (inhalation).",
+        "ar": "محظور في الأغذية بالاتحاد الأوروبي لعدم إمكانية استبعاد السمّية الجينية وفق تقييم EFSA."
+      },
+      "source": "EFSA / EU Regulation 2022/63",
+      "source_url": "https://www.efsa.europa.eu/en/efsajournal/pub/6585"
+    },
+    {
+      "canonical_id": "E127",
+      "cas_rn": "16423-68-0",
+      "e_number": "E127",
+      "pubchem_cid": 3259,
+      "dtxsid": "DTXSID4021232",
+      "category": "food",
+      "severity": "critical",
+      "aliases": ["erythrosine", "fd&c red no. 3", "red 3", "red no 3", "اريثروسين", "أحمر 3", "احمر 3"],
+      "name": { "en": "Erythrosine / Red 3 (E127)", "ar": "إريثروسين / الصبغة الحمراء 3 (E127)" },
+      "reason": {
+        "en": "Revoked by US FDA for food use (2025) and heavily restricted in EU due to thyroid tumor links in animal studies.",
+        "ar": "ألغت FDA الأمريكية ترخيصه في الأغذية (2025) ومقيّد بشدة أوروبياً لارتباطه بأورام الغدة الدرقية في الدراسات."
+      },
+      "source": "US FDA / EFSA",
+      "source_url": "https://www.fda.gov/food/color-additives-information-consumers/fdc-red-no-3"
+    },
+    {
+      "canonical_id": "brominated_vegetable_oil",
+      "cas_rn": "8016-94-2",
+      "e_number": "E443",
+      "pubchem_cid": null,
+      "dtxsid": "DTXSID6047543",
+      "category": "food",
+      "severity": "critical",
+      "aliases": ["bvo", "brominated vegetable oil", "زيت نباتي مبروم"],
+      "name": { "en": "Brominated Vegetable Oil (BVO)", "ar": "زيت نباتي مبروم (BVO)" },
+      "reason": {
+        "en": "Banned in EU and revoked by US FDA (2024) due to bioaccumulation and thyroid toxicity.",
+        "ar": "محظور أوروبياً وألغته FDA الأمريكية لتراكمه الحيوي وتأثيره السام على الغدة الدرقية."
+      },
+      "source": "US FDA / EU Ban",
+      "source_url": "https://www.fda.gov/food/food-additives-petitions/brominated-vegetable-oil-bvo"
+    },
+    {
+      "canonical_id": "partially_hydrogenated_oil",
+      "cas_rn": null,
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": null,
+      "category": "food",
+      "severity": "critical",
+      "aliases": ["partially hydrogenated", "partially hydrogenated vegetable oil", "trans fat", "دهون نباتية مهدرجة جزئيا", "زيت مهدرج جزئيا", "دهون متحولة"],
+      "name": { "en": "Partially Hydrogenated Oil (Industrial Trans Fat)", "ar": "زيت مهدرج جزئياً (دهون متحولة صناعية)" },
+      "reason": {
+        "en": "Primary source of industrial trans fats; strongly linked to cardiovascular disease and banned across EU/US.",
+        "ar": "المصدر الرئيسي للدهون المتحولة الصناعية المرتبطة بأمراض القلب ومحظورة دولياً."
+      },
+      "source": "WHO REPLACE / US FDA / EU 2019/649",
+      "source_url": "https://www.who.int/teams/nutrition-and-food-safety/replace-trans-fat"
+    },
+    {
+      "canonical_id": "E250",
+      "cas_rn": "7632-00-0",
+      "e_number": "E250",
+      "pubchem_cid": 23668193,
+      "dtxsid": "DTXSID7021275",
+      "category": "food",
+      "severity": "high",
+      "aliases": ["sodium nitrite", "نتريت الصوديوم", "نيتريت الصوديوم"],
+      "name": { "en": "Sodium Nitrite (E250)", "ar": "نتريت الصوديوم (E250)" },
+      "reason": {
+        "en": "Forms carcinogenic nitrosamines in processed meats; IARC Group 2A under conditions leading to endogenous nitrosation.",
+        "ar": "يكوّن مركبات النيتروزامين المسرطنة في اللحوم المصنعة ومصنّف ضمن مجموعة 2A في IARC."
+      },
+      "source": "IARC Monographs / EFSA",
+      "source_url": "https://www.efsa.europa.eu/en/topics/topic/nitrites-and-nitrates"
+    },
+    {
+      "canonical_id": "E320",
+      "cas_rn": "25013-16-5",
+      "e_number": "E320",
+      "pubchem_cid": 24667,
+      "dtxsid": "DTXSID6020197",
+      "category": "food",
+      "severity": "high",
+      "aliases": ["bha", "butylated hydroxyanisole", "هيدروكسي أنيسول بوتيل", "بي اتش ايه"],
+      "name": { "en": "Butylated Hydroxyanisole / BHA (E320)", "ar": "مضاد الأكسدة الصناعي BHA (E320)" },
+      "reason": {
+        "en": "IARC Group 2B possible human carcinogen and suspected endocrine disruptor.",
+        "ar": "مصنّف كمادة مسرطنة محتملة (IARC 2B) ومشتبه بتأثيره على الغدد الصماء."
+      },
+      "source": "IARC / US NTP / EFSA",
+      "source_url": "https://monographs.iarc.who.int/"
+    },
+    {
+      "canonical_id": "E951",
+      "cas_rn": "22839-47-0",
+      "e_number": "E951",
+      "pubchem_cid": 134601,
+      "dtxsid": "DTXSID2020105",
+      "category": "food",
+      "severity": "moderate",
+      "aliases": ["aspartame", "أسبارتام", "اسبارتام"],
+      "name": { "en": "Aspartame (E951)", "ar": "أسبارتام (E951)" },
+      "reason": {
+        "en": "Classified by IARC as Group 2B (possibly carcinogenic) in 2023; JECFA retains 40 mg/kg ADI.",
+        "ar": "صنّفته IARC كمادة مسرطنة محتملة (المجموعة 2B) مع إبقاء حد يومي مسموح من JECFA."
+      },
+      "source": "IARC / WHO JECFA",
+      "source_url": "https://www.who.int/news/item/14-07-2023-aspartame-hazard-and-risk-assessment-results-released"
+    },
+    {
+      "canonical_id": "E950",
+      "cas_rn": "55589-62-3",
+      "e_number": "E950",
+      "pubchem_cid": 11074431,
+      "dtxsid": "DTXSID2041573",
+      "category": "food",
+      "severity": "moderate",
+      "aliases": ["acesulfame k", "acesulfame potassium", "acesulfame-k", "أسيسولفام البوتاسيوم", "اسيسولفام"],
+      "name": { "en": "Acesulfame Potassium (E950)", "ar": "أسيسولفام البوتاسيوم (E950)" },
+      "reason": {
+        "en": "Artificial high-intensity sweetener associated with UPF formulations and gut microbiome disruption concerns.",
+        "ar": "محلّي صناعي عالي الكثافة يرتبط بالأغذية فائقة المعالجة ومخاوف حول توازن ميكروبيوم الأمعاء."
+      },
+      "source": "EFSA OpenFoodTox 3.0",
+      "source_url": "https://zenodo.org/records/19388272"
+    },
+    {
+      "canonical_id": "E102",
+      "cas_rn": "1934-21-0",
+      "e_number": "E102",
+      "pubchem_cid": 164825,
+      "dtxsid": "DTXSID1021455",
+      "category": "food",
+      "severity": "moderate",
+      "aliases": ["tartrazine", "yellow 5", "fd&c yellow no. 5", "تارترازين", "أصفر 5", "اصفر 5"],
+      "name": { "en": "Tartrazine / Yellow 5 (E102)", "ar": "تارترازين / الصبغة الصفراء 5 (E102)" },
+      "reason": {
+        "en": "Synthetic azo food dye requiring EU warning label for potential effects on activity and attention in children.",
+        "ar": "صبغة آزو صناعية تتطلب تحذيراً أوروبياً لاحتمال تأثيرها على نشاط وانتباه الأطفال."
+      },
+      "source": "EU Regulation (EC) No 1333/2008",
+      "source_url": "https://www.efsa.europa.eu/"
+    },
+    {
+      "canonical_id": "E211",
+      "cas_rn": "532-32-1",
+      "e_number": "E211",
+      "pubchem_cid": 517055,
+      "dtxsid": "DTXSID2021270",
+      "category": "food",
+      "severity": "moderate",
+      "aliases": ["sodium benzoate", "بنزوات الصوديوم"],
+      "name": { "en": "Sodium Benzoate (E211)", "ar": "بنزوات الصوديوم (E211)" },
+      "reason": {
+        "en": "Synthetic preservative that can form trace benzene when combined with ascorbic acid (Vitamin C) under heat/light.",
+        "ar": "مادة حافظة صناعية قد تكوّن آثار بنزين عند اجتماعها مع فيتامين C والحرارة أو الضوء."
+      },
+      "source": "EFSA / US FDA",
+      "source_url": "https://www.efsa.europa.eu/"
+    },
+    {
+      "canonical_id": "E433",
+      "cas_rn": "9005-65-6",
+      "e_number": "E433",
+      "pubchem_cid": 5281955,
+      "dtxsid": "DTXSID0029258",
+      "category": "food",
+      "severity": "moderate",
+      "aliases": ["polysorbate 80", "بوليسوربات 80"],
+      "name": { "en": "Polysorbate 80 (E433)", "ar": "بوليسوربات 80 (E433)" },
+      "reason": {
+        "en": "Synthetic UPF emulsifier linked in preclinical studies to gut mucus barrier thinning.",
+        "ar": "مستحلب صناعي للأغذية فائقة المعالجة أشارت دراسات لارتباطه بإضعاف الحاجز المخاطي للأمعاء."
+      },
+      "source": "EFSA / Peer-Reviewed Gut Barrier Studies",
+      "source_url": "https://www.efsa.europa.eu/"
+    },
+    {
+      "canonical_id": "natural_flavor",
+      "cas_rn": null,
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": null,
+      "category": "food",
+      "severity": "low",
+      "aliases": ["natural flavor", "natural flavors", "natural flavourings", "نكهات طبيعية", "نكهة طبيعية"],
+      "name": { "en": "Undisclosed Natural Flavors", "ar": "نكهات طبيعية غير مفصّلة" },
+      "reason": {
+        "en": "Umbrella term that can include solvents and carriers; penalized only under Moderate/Strict tiers.",
+        "ar": "تسمية عامة قد تتضمن مذيبات وحوامل صناعية؛ تُخصم فقط في مستويي التشدد المتوسط والصارم."
+      },
+      "source": "PureScan Transparency Rubric",
+      "source_url": null
+    }
+  ]
+}

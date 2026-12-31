@@ -1,0 +1,131 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "cosmetics-sccs-reach",
+  "updated_at": "2026-12-31",
+  "sources": [
+    "EU Cosmetics Regulation (EC) No 1223/2009 & SCCS 2025-2026 Opinions",
+    "ECHA REACH SVHC Candidate List",
+    "France 2026 Cosmetics PFAS Law"
+  ],
+  "entries": [
+    {
+      "canonical_id": "pfas_ptfe",
+      "cas_rn": "9002-84-0",
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": "DTXSID7047718",
+      "category": "cosmetics",
+      "severity": "critical",
+      "aliases": ["ptfe", "polytetrafluoroethylene", "perfluorooctyl", "pfas", "تفلون", "بي فاس"],
+      "name": { "en": "PFAS / PTFE Forever Chemicals", "ar": "مركبات PFAS / PTFE الكيميائية الدائمة" },
+      "reason": {
+        "en": "Persistent bioaccumulative forever chemicals banned in cosmetics in France (2026) and multiple US states.",
+        "ar": "مواد كيميائية دائمة التراكم الحيوي محظورة في مستحضرات التجميل في فرنسا (2026) وعدة ولايات أمريكية."
+      },
+      "source": "France 2026 PFAS Ban / ECHA REACH",
+      "source_url": "https://echa.europa.eu/hot-topics/perfluoroalkyl-chemicals-pfas"
+    },
+    {
+      "canonical_id": "lilial_bmhca",
+      "cas_rn": "80-54-6",
+      "e_number": null,
+      "pubchem_cid": 6654,
+      "dtxsid": "DTXSID7027622",
+      "category": "cosmetics",
+      "severity": "critical",
+      "aliases": ["butylphenyl methylpropional", "lilial", "bmhca", "ليليال"],
+      "name": { "en": "Butylphenyl Methylpropional (Lilial)", "ar": "بيوتيل فينيل ميثيل بروبيونال (ليليال)" },
+      "reason": {
+        "en": "Banned in EU cosmetics (CMR 1B reproductive toxicant under REACH/CLP).",
+        "ar": "محظور في مستحضرات التجميل بالاتحاد الأوروبي لسمّيته التناسلية (CMR 1B)."
+      },
+      "source": "EU Cosmetics Reg Annex II / ECHA",
+      "source_url": "https://echa.europa.eu/"
+    },
+    {
+      "canonical_id": "oxybenzone",
+      "cas_rn": "131-57-7",
+      "e_number": null,
+      "pubchem_cid": 4632,
+      "dtxsid": "DTXSID6021094",
+      "category": "cosmetics",
+      "severity": "high",
+      "aliases": ["oxybenzone", "benzophenone-3", "bp-3", "أوكسي بنزون", "بنزوفينون 3"],
+      "name": { "en": "Oxybenzone (Benzophenone-3)", "ar": "أوكسي بنزون (بنزوفينون-3)" },
+      "reason": {
+        "en": "Endocrine-disrupting UV filter tightly restricted by EU SCCS and linked to systemic dermal absorption.",
+        "ar": "فلتر شمس مشتبه باضطرابه للغدد الصماء ومقيّد بشدة من لجنة SCCS الأوروبية."
+      },
+      "source": "EU SCCS Opinion",
+      "source_url": "https://health.ec.europa.eu/scientific-committees/scientific-committee-consumer-safety-sccs_en"
+    },
+    {
+      "canonical_id": "triclosan",
+      "cas_rn": "3380-34-5",
+      "e_number": null,
+      "pubchem_cid": 5564,
+      "dtxsid": "DTXSID5032498",
+      "category": "cosmetics",
+      "severity": "high",
+      "aliases": ["triclosan", "تريكلوسان"],
+      "name": { "en": "Triclosan", "ar": "تريكلوسان" },
+      "reason": {
+        "en": "Endocrine disruptor and antimicrobial resistance driver; restricted in EU and banned in US OTC washes.",
+        "ar": "مادة مؤثرة على الغدد الصماء وتساهم في مقاومة البكتيريا؛ مقيّدة أوروبياً ومحظورة في الغسولات الأمريكية."
+      },
+      "source": "EU SCCS / US FDA",
+      "source_url": "https://www.fda.gov/"
+    },
+    {
+      "canonical_id": "dmdm_hydantoin",
+      "cas_rn": "6440-58-0",
+      "e_number": null,
+      "pubchem_cid": 22932,
+      "dtxsid": "DTXSID2027413",
+      "category": "cosmetics",
+      "severity": "high",
+      "aliases": ["dmdm hydantoin", "diazolidinyl urea", "imidazolidinyl urea", "دي ام دي ام هيدانتوين"],
+      "name": { "en": "DMDM Hydantoin (Formaldehyde Releaser)", "ar": "DMDM هيدانتوين (مُطلق للفورمالديهايد)" },
+      "reason": {
+        "en": "Preservative that slowly releases formaldehyde (IARC Group 1 carcinogen) and triggers contact dermatitis.",
+        "ar": "مادة حافظة تطلق الفورمالديهايد ببطء (مصنّف مسرطن المجموعة 1) وتسبب حساسية جلدية."
+      },
+      "source": "EU Cosmetics Reg / IARC",
+      "source_url": "https://monographs.iarc.who.int/"
+    },
+    {
+      "canonical_id": "parfum_undisclosed",
+      "cas_rn": null,
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": null,
+      "category": "cosmetics",
+      "severity": "moderate",
+      "aliases": ["parfum", "fragrance", "aroma", "عطر", "عطور"],
+      "name": { "en": "Undisclosed Fragrance / Parfum", "ar": "عطور صناعية غير مفصّلة (Parfum)" },
+      "reason": {
+        "en": "Trade-secret umbrella that may hide sensitizing allergens or phthalates; flagged in Moderate/Strict tiers.",
+        "ar": "مصطلح عام قد يخفي مسببات حساسية أو فثالات؛ يُنبّه عليه في المستويين المتوسط والصارم."
+      },
+      "source": "EU Fragrance Allergen Rules / PureScan Rubric",
+      "source_url": null
+    },
+    {
+      "canonical_id": "sodium_lauryl_sulfate",
+      "cas_rn": "151-21-3",
+      "e_number": null,
+      "pubchem_cid": 3423265,
+      "dtxsid": "DTXSID1026031",
+      "category": "cosmetics",
+      "severity": "moderate",
+      "aliases": ["sodium lauryl sulfate", "sls", "كبريتات لوريل الصوديوم"],
+      "name": { "en": "Sodium Lauryl Sulfate (SLS)", "ar": "كبريتات لوريل الصوديوم (SLS)" },
+      "reason": {
+        "en": "Harsh anionic surfactant known to strip skin lipid barriers and cause irritation.",
+        "ar": "منظف رغوي قاسٍ يجرّد البشرة من دهونها الطبيعية ويسبب تهيّجاً."
+      },
+      "source": "CIR / EU Cosmetic Ingredient Review",
+      "source_url": null
+    }
+  ]
+}

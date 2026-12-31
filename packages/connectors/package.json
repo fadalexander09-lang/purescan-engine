@@ -1,0 +1,23 @@
+{
+  "name": "@purescan/connectors",
+  "version": "0.3.0",
+  "description": "Zero-dependency resilient API connectors (Open Food Facts v2, Open Beauty Facts v2, USDA FDC, EPA CompTox CTX v1.2, PubChem) with caching & rate-limit guards",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "dependencies": {
+    "@purescan/core": "0.2.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test dist/test/*.test.js"
+  }
+}

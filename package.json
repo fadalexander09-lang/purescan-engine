@@ -1,0 +1,24 @@
+{
+  "name": "purescan-engine",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Open-source Developer Skill + Modular Starter Architecture for 0-100 toxicity & nutrition scanning apps (Web PWA & Mobile, English + Arabic RTL)",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "test": "npm run build && npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "validate:phase1": "python3 scripts/validate-phase1.py",
+    "sync:efsa": "python3 scripts/sync_efsa_oft3.py"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.7.3"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  }
+}

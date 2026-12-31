@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "pack_id": "packaging-textiles",
+  "updated_at": "2026-12-31",
+  "sources": [
+    "EU Packaging & Packaging Waste Regulation (Aug 2026 PFAS food-contact ban)",
+    "ECHA REACH Annex XVII",
+    "OEKO-TEX Standard 100 & GOTS"
+  ],
+  "entries": [
+    {
+      "canonical_id": "pfas_packaging",
+      "cas_rn": null,
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": null,
+      "category": "packaging",
+      "severity": "critical",
+      "aliases": ["pfas paperboard", "greaseproof pfas", "fluorinated coating", "تغليف مطلي بـ pfas"],
+      "name": { "en": "PFAS Greaseproof Packaging Coating", "ar": "طلاء تغليف مقاوم للدهون (PFAS)" },
+      "reason": {
+        "en": "Banned in EU food-contact packaging (August 2026) due to persistent migration into hot/fatty foods.",
+        "ar": "محظور في تغليف الأغذية بالاتحاد الأوروبي (أغسطس 2026) لانتقاله للأطعمة الساخنة والدهنية."
+      },
+      "source": "EU PPWR 2026 PFAS Ban",
+      "source_url": "https://environment.ec.europa.eu/"
+    },
+    {
+      "canonical_id": "bpa_epoxy_liner",
+      "cas_rn": "80-05-7",
+      "e_number": null,
+      "pubchem_cid": 6623,
+      "dtxsid": "DTXSID7020182",
+      "category": "packaging",
+      "severity": "critical",
+      "aliases": ["bpa", "bisphenol a", "epoxy can liner", "بيسفينول أ", "بطانة ايبوكسي"],
+      "name": { "en": "Bisphenol A (BPA) Epoxy Liner", "ar": "بطانة إيبوكسي تحتوي على بيسفينول أ (BPA)" },
+      "reason": {
+        "en": "Confirmed endocrine disruptor banned in EU food-contact materials following EFSA's 2023/2025 reassessment.",
+        "ar": "مادة مؤكدة الاضطراب للغدد الصماء محظورة في المواد الملامسة للأغذية أوروبياً."
+      },
+      "source": "EFSA / EU Regulation 2024/3190",
+      "source_url": "https://www.efsa.europa.eu/en/topics/topic/bisphenol"
+    },
+    {
+      "canonical_id": "pfas_textile_finish",
+      "cas_rn": null,
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": null,
+      "category": "textiles",
+      "severity": "critical",
+      "aliases": ["stain-resistant pfas", "water-repellent pfas", "teflon fabric", "مقاوم للبقع pfas"],
+      "name": { "en": "PFAS Stain/Water-Repellent Textile Finish", "ar": "معالجة قماش مقاومة للبقع والماء (PFAS)" },
+      "reason": {
+        "en": "Forever chemical textile finish banned under OEKO-TEX / GOTS and EU REACH restrictions.",
+        "ar": "معالجة كيميائية دائمة محظورة في معايير OEKO-TEX و GOTS ومقيّدة تحت REACH."
+      },
+      "source": "OEKO-TEX Standard 100 / ECHA REACH",
+      "source_url": "https://www.oeko-tex.com/"
+    },
+    {
+      "canonical_id": "formaldehyde_wrinkle_free",
+      "cas_rn": "50-00-0",
+      "e_number": null,
+      "pubchem_cid": 712,
+      "dtxsid": "DTXSID7020637",
+      "category": "textiles",
+      "severity": "high",
+      "aliases": ["wrinkle-free resin", "formaldehyde finish", "مقاوم للتجعد فورمالديهايد"],
+      "name": { "en": "Formaldehyde Wrinkle-Free Resin", "ar": "راتنج فورمالديهايد مقاوم للتجعد" },
+      "reason": {
+        "en": "Formaldehyde is an IARC Group 1 carcinogen and strong skin sensitizer when off-gassing from fabrics.",
+        "ar": "الفورمالديهايد مسرطن مؤكد (IARC 1) ومسبب قوي لحساسية الجلد عند انبعاثه من الأقمشة."
+      },
+      "source": "IARC / OEKO-TEX Standard 100",
+      "source_url": "https://www.oeko-tex.com/"
+    },
+    {
+      "canonical_id": "polyester_synthetic",
+      "cas_rn": null,
+      "e_number": null,
+      "pubchem_cid": null,
+      "dtxsid": null,
+      "category": "textiles",
+      "severity": "low",
+      "aliases": ["polyester", "100% polyester", "nylon", "acrylic", "بوليستر", "نايلون", "أكريليك"],
+      "name": { "en": "Synthetic Fiber (Polyester / Nylon / Acrylic)", "ar": "ألياف صناعية (بوليستر / نايلون / أكريليك)" },
+      "reason": {
+        "en": "Sheds microplastics during wear and washing; penalized under Moderate/Strict tiers.",
+        "ar": "تطلق جزيئات بلاستيكية دقيقة أثناء اللبس والغسيل؛ تُخصم في المستويين المتوسط والصارم."
+      },
+      "source": "PureScan Textile Microplastic Rubric",
+      "source_url": null
+    }
+  ],
+  "trusted_certifications": ["OEKO-TEX Standard 100", "GOTS", "bluesign", "EU Ecolabel"],
+  "inert_packaging_materials": ["glass", "glass_jar", "stainless_steel_304", "stainless_steel_316", "lead_free_ceramic", "cast_iron"]
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "source": "EFSA OpenFoodTox 3.0 (Zenodo 10.5281/zenodo.19388272)",
+  "generated_at": "2026-12-31T00:00:00Z",
+  "is_sample_subset": true,
+  "note": "Run `python3 scripts/sync_efsa_oft3.py` to build the complete 7,880-substance index from Zenodo.",
+  "by_cas": {
+    "13463-67-7": {
+      "substance_name": "Titanium dioxide",
+      "cas_rn": "13463-67-7",
+      "ec_number": "236-675-5",
+      "ref_value_type": "Genotoxicity concern (no ADI established)",
+      "ref_value_mg_kg_bw_day": null,
+      "efsa_opinion_year": 2021
+    },
+    "22839-47-0": {
+      "substance_name": "Aspartame",
+      "cas_rn": "22839-47-0",
+      "ec_number": "245-261-3",
+      "ref_value_type": "ADI",
+      "ref_value_mg_kg_bw_day": 40.0,
+      "efsa_opinion_year": 2013
+    },
+    "7632-00-0": {
+      "substance_name": "Sodium nitrite",
+      "cas_rn": "7632-00-0",
+      "ec_number": "231-555-9",
+      "ref_value_type": "ADI",
+      "ref_value_mg_kg_bw_day": 0.07,
+      "efsa_opinion_year": 2017
+    },
+    "80-05-7": {
+      "substance_name": "Bisphenol A",
+      "cas_rn": "80-05-7",
+      "ec_number": "201-245-8",
+      "ref_value_type": "TDI",
+      "ref_value_mg_kg_bw_day": 0.0000002,
+      "efsa_opinion_year": 2023
+    }
+  }
+}
