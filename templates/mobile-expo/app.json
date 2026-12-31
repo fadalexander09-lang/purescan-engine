@@ -1,0 +1,28 @@
+{
+  "expo": {
+    "name": "PureScan",
+    "slug": "purescan-mobile",
+    "version": "0.5.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "supportsTablet": true,
+    "ios": {
+      "bundleIdentifier": "dev.purescan.mobile",
+      "infoPlist": {
+        "NSCameraUsageDescription": "PureScan uses the camera to scan product barcodes, ingredient labels, and meals."
+      }
+    },
+    "android": {
+      "package": "dev.purescan.mobile",
+      "permissions": ["CAMERA"]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow PureScan to scan product barcodes and ingredient labels."
+        }
+      ]
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "PureScan — Ingredient Safety & Nutrition",
+  "short_name": "PureScan",
+  "description": "0-100 toxicity auditing & verified nutrition facts (English + Arabic RTL)",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#10b981",
+  "lang": "en",
+  "dir": "ltr"
+}
